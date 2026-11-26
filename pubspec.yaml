@@ -1,5 +1,5 @@
 name: daily_sudoku
-description: "A new Flutter project."
+description: "Offline daily sudoku with logical hints and replay."
 # The following line prevents the package from being accidentally published to
 # pub.dev using `flutter pub publish`. This is preferred for private packages.
 publish_to: 'none' # Remove this line if you wish to publish to pub.dev
@@ -16,7 +16,7 @@ publish_to: 'none' # Remove this line if you wish to publish to pub.dev
 # https://developer.apple.com/library/archive/documentation/General/Reference/InfoPlistKeyReference/Articles/CoreFoundationKeys.html
 # In Windows, build-name is used as the major, minor, and patch parts
 # of the product and file versions while build-number is used as the build suffix.
-version: 1.0.0+1
+version: 1.1.0+2
 
 environment:
   sdk: ^3.10.8
@@ -33,6 +33,11 @@ dependencies:
 
   # The following adds the Cupertino Icons font to your application.
   # Use with the CupertinoIcons class for iOS style icons.
+  flutter_localizations:
+    sdk: flutter
+  google_mobile_ads: 6.0.0
+  qr_flutter: 4.1.0
+  mobile_scanner: 7.0.1
   cupertino_icons: ^1.0.8
   get: ^4.7.2
   shared_preferences: ^2.5.3
@@ -42,6 +47,7 @@ dependencies:
   in_app_purchase: ^3.2.3
 
 dev_dependencies:
+  sqflite_common_ffi: 2.3.6
   flutter_test:
     sdk: flutter
 

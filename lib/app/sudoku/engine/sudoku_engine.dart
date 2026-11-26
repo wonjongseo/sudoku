@@ -14,11 +14,14 @@ class SudokuHint {
     required this.cells,
     required this.value,
     required this.explanationKey,
+    this.eliminations = const {},
   });
   final HintTechnique technique;
   final List<int> cells;
   final int value;
   final String explanationKey;
+  final Map<int, Set<int>> eliminations;
+  bool get isPlacement => eliminations.isEmpty;
 }
 
 /// 순수 Dart로 동작하는 스도쿠 보드, 검증, 생성 엔진.
@@ -32,45 +35,57 @@ class SudokuEngine {
     int? minimumScore,
     int? maximumScore,
   }) {
+    if (clues < 17 || clues > 81) throw ArgumentError.value(clues);
     final random = Random(seed);
-    final solution = List<int>.filled(81, 0);
-    _fill(solution, random);
-    for (var attempt = 0; attempt < 18; attempt++) {
-      final puzzle = [...solution];
+    List<int>? best;
+    var bestDistance = 1 << 30;
+    for (var attempt = 0; attempt < 24; attempt++) {
+      final puzzle = List<int>.filled(81, 0);
+      _fill(puzzle, random);
       final positions = List<int>.generate(81, (i) => i)..shuffle(random);
       var remaining = 81;
       for (final index in positions) {
         if (remaining <= clues) break;
         final value = puzzle[index];
         puzzle[index] = 0;
-        if (countSolutions(puzzle, limit: 2) != 1) {
+        if (countSolutions(puzzle) != 1) {
           puzzle[index] = value;
         } else {
           remaining--;
         }
       }
-      if (minimumScore == null || maximumScore == null) return puzzle;
+      if (minimumScore == null && maximumScore == null && remaining == clues) {
+        return puzzle;
+      }
       final score = rateDifficulty(puzzle);
-      if (score >= minimumScore && score <= maximumScore) return puzzle;
+      final distance =
+          (remaining - clues) * 4 +
+          max(0, (minimumScore ?? score) - score) +
+          max(0, score - (maximumScore ?? score));
+      if (distance < bestDistance) {
+        best = puzzle;
+        bestDistance = distance.toInt();
+      }
+      if (distance == 0) return puzzle;
     }
-    // 제한된 생성 시간 안에 목표 점수가 안 나오면 유일해답 퍼즐을 반환한다.
-    final fallback = [...solution];
-    final positions = List<int>.generate(81, (i) => i)..shuffle(random);
-    for (final index in positions) {
-      if (fallback.where((v) => v != 0).length <= clues) break;
-      final value = fallback[index];
-      fallback[index] = 0;
-      if (countSolutions(fallback, limit: 2) != 1) fallback[index] = value;
-    }
-    return fallback;
+    return best!;
   }
 
+  static bool isValidPartial(List<int> board) =>
+      board.length == 81 &&
+      board.every((v) => v >= 0 && v <= 9) &&
+      List.generate(81, (i) => i).every(
+        (i) => board[i] == 0 || _valid(board, i, board[i], ignoreSelf: true),
+      );
+
   static List<int> solveCopy(List<int> board) {
+    if (!isValidPartial(board)) return [];
     final copy = [...board];
     return _solve(copy) ? copy : <int>[];
   }
 
   static int countSolutions(List<int> board, {int limit = 2}) {
+    if (limit < 1 || !isValidPartial(board)) return 0;
     final copy = [...board];
     var count = 0;
     void visit() {
@@ -99,120 +114,173 @@ class SudokuEngine {
   };
 
   /// 보드에서 적용 가능한 실제 논리 풀이 단계를 우선순위대로 찾는다.
-  static SudokuHint? findHint(List<int> board) {
-    final options = List.generate(
-      81,
-      (i) => board[i] == 0 ? candidates(board, i) : <int>{},
+  static List<Set<int>> candidateGrid(
+    List<int> board, [
+    List<List<int>>? excluded,
+  ]) => List.generate(
+    81,
+    (i) => board[i] == 0
+        ? candidates(board, i).difference(excluded?[i].toSet() ?? {})
+        : <int>{},
+  );
+
+  static SudokuHint? findHint(List<int> board, {List<List<int>>? excluded}) {
+    if (!isValidPartial(board)) return null;
+    return _findStep(board, candidateGrid(board, excluded));
+  }
+
+  static SudokuHint? _findStep(List<int> board, List<Set<int>> options) {
+    SudokuHint placement(
+      HintTechnique technique,
+      int i,
+      int value,
+      String key,
+    ) => SudokuHint(
+      technique: technique,
+      cells: [i],
+      value: value,
+      explanationKey: key,
     );
+    SudokuHint? removal(
+      HintTechnique technique,
+      List<int> sources,
+      int value,
+      String key,
+      Map<int, Set<int>> changes,
+    ) {
+      changes.removeWhere((i, values) => values.isEmpty);
+      if (changes.isEmpty) return null;
+      return SudokuHint(
+        technique: technique,
+        cells: sources,
+        value: value,
+        explanationKey: key,
+        eliminations: changes,
+      );
+    }
+
     for (var i = 0; i < 81; i++) {
-      if (board[i] == 0 && options[i].length == 1) {
-        return SudokuHint(
-          technique: HintTechnique.nakedSingle,
-          cells: [i],
-          value: options[i].first,
-          explanationKey: 'hintNakedSingle',
+      if (board[i] == 0 && options[i].isEmpty) return null;
+      if (options[i].length == 1) {
+        return placement(
+          HintTechnique.nakedSingle,
+          i,
+          options[i].first,
+          'hintNakedSingle',
         );
       }
     }
-    for (var unit = 0; unit < 27; unit++) {
-      final cells = _unitCells(unit);
-      for (var value = 1; value <= 9; value++) {
-        final spots = cells
-            .where((i) => board[i] == 0 && options[i].contains(value))
-            .toList();
+    for (var u = 0; u < 27; u++) {
+      final unit = _unitCells(u);
+      for (var n = 1; n <= 9; n++) {
+        final spots = unit.where((i) => options[i].contains(n)).toList();
         if (spots.length == 1) {
-          return SudokuHint(
-            technique: HintTechnique.hiddenSingle,
-            cells: spots,
-            value: value,
-            explanationKey: 'hintHiddenSingle',
+          return placement(
+            HintTechnique.hiddenSingle,
+            spots.single,
+            n,
+            'hintHiddenSingle',
           );
         }
       }
     }
-    for (var box = 18; box < 27; box++) {
-      final cells = _unitCells(box);
-      for (var value = 1; value <= 9; value++) {
-        final spots = cells
-            .where((i) => board[i] == 0 && options[i].contains(value))
-            .toList();
+    // Pointing and claiming: intersect any line with a box.
+    for (var u = 0; u < 27; u++) {
+      final unit = _unitCells(u);
+      for (var n = 1; n <= 9; n++) {
+        final spots = unit.where((i) => options[i].contains(n)).toList();
         if (spots.length < 2) continue;
-        final rows = spots.map((i) => i ~/ 9).toSet(),
-            cols = spots.map((i) => i % 9).toSet();
-        if (rows.length == 1) {
-          final outside = _unitCells(rows.first)
-              .where(
-                (i) =>
-                    (i % 9) ~/ 3 != (spots.first % 9) ~/ 3 &&
-                    board[i] == 0 &&
-                    options[i].contains(value),
-              )
-              .toList();
-          if (outside.isNotEmpty) {
-            return SudokuHint(
-              technique: HintTechnique.lockedCandidates,
-              cells: spots,
-              value: value,
-              explanationKey: 'hintLockedCandidates',
-            );
-          }
-        }
-        if (cols.length == 1) {
-          final outside = _unitCells(9 + cols.first)
-              .where(
-                (i) =>
-                    (i ~/ 9) ~/ 3 != (spots.first ~/ 9) ~/ 3 &&
-                    board[i] == 0 &&
-                    options[i].contains(value),
-              )
-              .toList();
-          if (outside.isNotEmpty) {
-            return SudokuHint(
-              technique: HintTechnique.lockedCandidates,
-              cells: spots,
-              value: value,
-              explanationKey: 'hintLockedCandidates',
-            );
-          }
+        for (var v = 0; v < 27; v++) {
+          if ((u < 18) == (v < 18)) continue;
+          final other = _unitCells(v);
+          if (!spots.every(other.contains)) continue;
+          final hint = removal(
+            HintTechnique.lockedCandidates,
+            spots,
+            n,
+            'hintLockedCandidates',
+            {
+              for (final i in other)
+                if (!unit.contains(i) && options[i].contains(n)) i: {n},
+            },
+          );
+          if (hint != null) return hint;
         }
       }
     }
-    for (var unit = 0; unit < 27; unit++) {
-      final cells = _unitCells(unit).where((i) => board[i] == 0).toList();
-      for (var a = 0; a < cells.length; a++) {
-        final first = options[cells[a]];
-        if (first.length != 2) continue;
-        for (var b = a + 1; b < cells.length; b++) {
-          if (options[cells[b]].length == 2 &&
-              options[cells[b]].containsAll(first)) {
-            return SudokuHint(
-              technique: HintTechnique.nakedPair,
-              cells: [cells[a], cells[b]],
-              value: first.first,
-              explanationKey: 'hintNakedPair',
-            );
-          }
-        }
+    for (var u = 0; u < 27; u++) {
+      final cells = _unitCells(u).where((i) => board[i] == 0).toList();
+      for (final a in cells) {
+        final pair = options[a];
+        if (pair.length != 2) continue;
+        final spots = cells
+            .where(
+              (i) => options[i].length == 2 && options[i].containsAll(pair),
+            )
+            .toList();
+        if (spots.length != 2) continue;
+        final hint = removal(
+          HintTechnique.nakedPair,
+          spots,
+          pair.first,
+          'hintNakedPair',
+          {
+            for (final i in cells)
+              if (!spots.contains(i)) i: options[i].intersection(pair),
+          },
+        );
+        if (hint != null) return hint;
       }
       for (var a = 1; a <= 8; a++) {
         for (var b = a + 1; b <= 9; b++) {
           final spots = cells
               .where((i) => options[i].contains(a) || options[i].contains(b))
               .toList();
-          if (spots.length == 2 &&
-              spots.every((i) => options[i].containsAll({a, b}))) {
-            return SudokuHint(
-              technique: HintTechnique.hiddenPair,
-              cells: spots,
-              value: a,
-              explanationKey: 'hintHiddenPair',
-            );
-          }
+          if (spots.length != 2 ||
+              !spots.every((i) => options[i].containsAll({a, b})))
+            continue;
+          final hint = removal(
+            HintTechnique.hiddenPair,
+            spots,
+            a,
+            'hintHiddenPair',
+            {
+              for (final i in spots) i: options[i].difference({a, b}),
+            },
+          );
+          if (hint != null) return hint;
         }
       }
     }
     return null;
   }
+
+  /// Applies one real logical step without consulting the answer.
+  static void applyStep(
+    List<int> board,
+    List<Set<int>> options,
+    SudokuHint hint,
+  ) {
+    if (hint.isPlacement) {
+      final target = hint.cells.first;
+      board[target] = hint.value;
+      options[target].clear();
+      for (var i = 0; i < 81; i++) {
+        if (board[i] == 0 && arePeers(i, target)) {
+          options[i].remove(hint.value);
+        }
+      }
+    } else {
+      for (final entry in hint.eliminations.entries) {
+        options[entry.key].removeAll(entry.value);
+      }
+    }
+  }
+
+  static bool arePeers(int a, int b) =>
+      a ~/ 9 == b ~/ 9 ||
+      a % 9 == b % 9 ||
+      (a ~/ 27 == b ~/ 27 && a % 9 ~/ 3 == b % 9 ~/ 3);
 
   static List<int> _unitCells(int unit) {
     if (unit < 9) return List.generate(9, (i) => unit * 9 + i);
@@ -226,13 +294,12 @@ class SudokuEngine {
 
   /// 후보 수와 필요한 논리 전략으로 난이도를 평가한다.
   static int rateDifficulty(List<int> puzzle) {
+    if (solveCopy(puzzle).isEmpty) return 10000;
     final board = [...puzzle];
-    final solution = solveCopy(puzzle);
-    if (solution.isEmpty) return 10000;
+    final options = candidateGrid(board);
     var score = 0;
-    var steps = 0;
-    while (board.contains(0)) {
-      final hint = findHint(board);
+    for (var step = 0; step < 810 && board.contains(0); step++) {
+      final hint = _findStep(board, options);
       if (hint == null) return score + 1000;
       score += switch (hint.technique) {
         HintTechnique.nakedSingle => 1,
@@ -241,27 +308,13 @@ class SudokuEngine {
         HintTechnique.nakedPair => 12,
         HintTechnique.hiddenPair => 16,
       };
-      // Singles are placed by the discovered technique. For pair/locked-candidate
-      // motifs the rating advances one solved cell to estimate later techniques;
-      // gameplay hints never use this score path to reveal a value.
-      final target = hint.cells.first;
-      board[target] =
-          hint.technique == HintTechnique.nakedSingle ||
-              hint.technique == HintTechnique.hiddenSingle
-          ? hint.value
-          : solution[target];
-      if (++steps > 81) return 10000;
+      applyStep(board, options, hint);
     }
-    return score;
+    return isComplete(board) ? score : score + 1000;
   }
 
   static bool isComplete(List<int> board) =>
-      board.length == 81 &&
-      !board.contains(0) &&
-      List<int>.generate(
-        81,
-        (i) => i,
-      ).every((i) => _valid(board, i, board[i], ignoreSelf: true));
+      isValidPartial(board) && !board.contains(0);
 
   static bool _fill(List<int> board, Random random) {
     final index = _bestEmpty(board);

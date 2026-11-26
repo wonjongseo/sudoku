@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
 
-/// 광고나 플레이 혜택을 제공하지 않는 선택형 일회 후원 결제.
+/// Optional consumable support: never grants game advantages.
 class SupportService extends GetxController {
   static const productIds = <String>{
     'com.dailygrid.sudoku.support.small',
@@ -16,34 +16,63 @@ class SupportService extends GetxController {
   final available = false.obs;
   final busy = false.obs;
   StreamSubscription<List<PurchaseDetails>>? _subscription;
+  void Function(bool)? _onComplete;
+  Future<void>? _query;
+  bool _handling = false;
 
   Future<void> initialize({required void Function(bool) onComplete}) async {
+    _onComplete = onComplete;
     _subscription ??= _store.purchaseStream.listen(
       (purchases) async {
-        for (final purchase in purchases) {
-          if (purchase.status == PurchaseStatus.purchased ||
-              purchase.status == PurchaseStatus.restored) {
-            onComplete(true);
-          } else if (purchase.status == PurchaseStatus.error ||
-              purchase.status == PurchaseStatus.canceled) {
-            onComplete(false);
+        if (purchases.isEmpty) return;
+        _handling = true;
+        try {
+          for (final purchase in purchases) {
+            if (!productIds.contains(purchase.productID)) continue;
+            if (purchase.status == PurchaseStatus.pending) {
+              busy.value = true;
+              continue;
+            }
+            final success =
+                purchase.status == PurchaseStatus.purchased ||
+                purchase.status == PurchaseStatus.restored;
+            if (purchase.pendingCompletePurchase) {
+              await _store.completePurchase(purchase);
+            }
+            busy.value = false;
+            _onComplete?.call(success);
           }
-          if (purchase.pendingCompletePurchase) {
-            await _store.completePurchase(purchase);
-          }
+        } catch (_) {
+          busy.value = false;
+          _onComplete?.call(false);
+        } finally {
+          _handling = false;
         }
-        busy.value = false;
       },
       onError: (_) {
         busy.value = false;
-        onComplete(false);
+        _onComplete?.call(false);
       },
     );
+    final future = _query ??= _loadProducts();
+    try {
+      await future;
+    } finally {
+      if (identical(_query, future)) _query = null;
+    }
+  }
+
+  Future<void> _loadProducts() async {
     try {
       available.value = await _store.isAvailable();
-      if (!available.value) return;
+      if (!available.value) {
+        products.clear();
+        return;
+      }
       final response = await _store.queryProductDetails(productIds);
-      products.assignAll(response.productDetails);
+      products.assignAll(
+        response.productDetails.where((p) => productIds.contains(p.id)),
+      );
     } catch (_) {
       available.value = false;
       products.clear();
@@ -51,13 +80,25 @@ class SupportService extends GetxController {
   }
 
   Future<void> support(ProductDetails product) async {
-    if (busy.value) return;
+    if (busy.value ||
+        _handling ||
+        !available.value ||
+        !productIds.contains(product.id))
+      return;
     busy.value = true;
-    final result = await _store.buyConsumable(
-      purchaseParam: PurchaseParam(productDetails: product),
-      autoConsume: true,
-    );
-    if (!result) busy.value = false;
+    try {
+      final result = await _store.buyConsumable(
+        purchaseParam: PurchaseParam(productDetails: product),
+        autoConsume: true,
+      );
+      if (!result) {
+        busy.value = false;
+        _onComplete?.call(false);
+      }
+    } catch (_) {
+      busy.value = false;
+      _onComplete?.call(false);
+    }
   }
 
   @override

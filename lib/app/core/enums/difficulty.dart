@@ -22,3 +22,19 @@ extension DifficultyLabel on Difficulty {
     Difficulty.expert => 'Expert',
   };
 }
+
+extension DifficultyProfile on Difficulty {
+  int get clues => switch (this) {
+    Difficulty.easy => 42,
+    Difficulty.medium => 36,
+    Difficulty.hard => 31,
+    Difficulty.expert => 27,
+  };
+
+  (int, int) get scoreRange => switch (this) {
+    Difficulty.easy => (39, 44),
+    Difficulty.medium => (45, 64),
+    Difficulty.hard => (65, 99),
+    Difficulty.expert => (100, 2000),
+  };
+}

@@ -16,7 +16,15 @@ class GameState {
     required this.actionHistory,
     required this.status,
     required this.startedAt,
-  }) : notes = notes.map((e) => [...e]).toList(),
+    this.dailyDate,
+    this.selected = 40,
+    this.noteMode = false,
+    this.bonusHints = 0,
+    List<List<int>>? excluded,
+  }) : excluded =
+           excluded?.map((e) => [...e]).toList() ??
+           List.generate(81, (_) => <int>[]),
+       notes = notes.map((e) => [...e]).toList(),
        puzzle = [...puzzle],
        solution = [...solution],
        board = [...board],
@@ -31,9 +39,18 @@ class GameState {
   List<Map<String, Object?>> actionHistory;
   String status;
   DateTime startedAt;
+  String? dailyDate;
+  int selected, bonusHints;
+  bool noteMode;
+  List<List<int>> excluded;
 
   Map<String, Object?> toJson() => {
     'puzzle': puzzle,
+    'dailyDate': dailyDate,
+    'selected': selected,
+    'noteMode': noteMode,
+    'bonusHints': bonusHints,
+    'excluded': excluded,
     'solution': solution,
     'board': board,
     'notes': notes,
@@ -50,6 +67,13 @@ class GameState {
   };
 
   factory GameState.fromJson(Map<String, dynamic> json) => GameState(
+    dailyDate: json['dailyDate'] as String?,
+    selected: (json['selected'] as int? ?? 40).clamp(0, 80),
+    noteMode: json['noteMode'] as bool? ?? false,
+    bonusHints: json['bonusHints'] as int? ?? 0,
+    excluded: (json['excluded'] as List?)
+        ?.map((e) => List<int>.from(e as List))
+        .toList(),
     puzzle: List<int>.from(json['puzzle']),
     solution: List<int>.from(json['solution']),
     board: List<int>.from(json['board']),
@@ -74,6 +98,10 @@ class GameState {
 
   static Map<String, Object?> _cloneSnapshot(Map<String, Object?> value) => {
     ...value,
+    'excluded':
+        (value['excluded'] as List? ?? List.generate(81, (_) => <int>[]))
+            .map((e) => List<int>.from(e as List))
+            .toList(),
     'board': List<int>.from(value['board'] as List? ?? const []),
     'notes': (value['notes'] as List? ?? const [])
         .map((e) => List<int>.from(e as List))
