@@ -40,7 +40,12 @@ void main(List<String> args) {
       );
       final score = SudokuEngine.rateDifficulty(puzzle);
       scores.add(score);
-      if (score >= minimum && score <= maximum) matched++;
+      check(puzzle.where((n) => n != 0).length == clues, 'clue count');
+      check(
+        score >= minimum && score <= maximum,
+        '${difficulty.name} seed ${seed + 20261126} has score $score outside $minimum..$maximum',
+      );
+      matched++;
       final board = [...puzzle];
       final options = SudokuEngine.candidateGrid(board);
       for (var n = 0; n < 810 && board.contains(0); n++) {
@@ -74,6 +79,25 @@ void main(List<String> args) {
     print(
       '${Difficulty.values[d].name}: $samples unique puzzles, $matched within target, score ${scores.first} / ${scores[scores.length ~/ 2]} / ${scores.last}',
     );
+  }
+  for (final d in Difficulty.values) {
+    final (min, max) = d.scoreRange;
+    for (var i = 0; i < 24; i++) {
+      final puzzle = SudokuEngine.generate(
+        seed: i + 20261129,
+        clues: d.clues,
+        minimumScore: min,
+        maximumScore: max,
+        maxAttempts: 1,
+      );
+      final score = SudokuEngine.rateDifficulty(puzzle);
+      check(puzzle.where((n) => n != 0).length == d.clues, 'fallback clues');
+      check(
+        SudokuEngine.countSolutions(puzzle) == 1,
+        'fallback unique solution',
+      );
+      check(score >= min && score <= max, 'fallback rating');
+    }
   }
   final puzzle = SudokuEngine.generate(seed: 42, clues: 36);
   final same = SudokuEngine.generate(seed: 42, clues: 36);
@@ -124,6 +148,30 @@ void main(List<String> args) {
         ], now: DateTime.utc(2026, 11, 26)) ==
         2,
     'UTC daily streak',
+  );
+  final frame = restored.captureBoard(autoNotes: true);
+  restored.recordMistake();
+  check(restored.consumeHint(), 'consume hint');
+  final used = restored.hints;
+  restored.restoreBoard({
+    ...frame,
+    'mistakes': 0,
+    'hints': 0,
+  }, autoNotes: false);
+  check(
+    restored.hints == used &&
+        restored.mistakes == 1 &&
+        restored.bonusHints == 2,
+    'undo cannot refund hint or mistake',
+  );
+  while (restored.canRevealHint) {
+    check(restored.consumeHint(), 'consume remaining');
+  }
+  check(!restored.consumeHint(), 'hint limit');
+  restored.grantRewardHint();
+  check(
+    restored.consumeHint() && !restored.consumeHint(),
+    'one reward gives one hint',
   );
   print(
     'PASS: $steps logical steps, including $removals candidate removal steps; model/code/daily tests.',

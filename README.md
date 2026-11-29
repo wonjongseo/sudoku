@@ -10,7 +10,7 @@ flutter pub get
 flutter run
 ```
 
-프로젝트 Dart SDK 조건은 ^3.10.8입니다. Flutter SDK의 내장 Dart 버전도 조건을 만족해야 합니다. Google 광고는 기본 테스트 ID, 후원 상품은 기존 제품 ID를 사용합니다. Android/iOS 실제 광고 단위 및 결제 상품 등록은 별도 진행해야 합니다.
+프로젝트 Dart SDK 조건은 ^3.10.8입니다. Flutter SDK의 내장 Dart 버전도 조건을 만족해야 합니다. Debug/Profile 광고는 테스트 ID, Release는 실제 배너·보상형 ID를 지정하지 않으면 광고 요청을 하지 않습니다. 후원 상품은 기존 제품 ID를 사용합니다. Android/iOS 실제 광고 단위 및 결제 상품 등록은 별도 진행해야 합니다.
 
 ## 검증
 
@@ -24,7 +24,7 @@ flutter build ios --no-codesign
 flutter build ios --simulator
 ```
 
-순수 Dart 코드의 분석 및 난이도별 100개 표본(총 400개) 검증은 통과했으며, Flutter 전체 analyze/test 및 네이티브 빌드·실기기 시험은 별도 환경에서 실행해야 합니다. 변경된 의존성의 lockfiles는 pub get / pod install로 갱신하세요.
+Dart 3.10.8에서 순수 Dart 엔진/모델 분석(오류 없음), 난이도별 100개 표본(총 400개)의 단서 수·유일 해답·목표 점수와 제한 생성 96개 검증, 힌트/오답 보존 검증을 실행했습니다. Flutter 전체 analyze/test 및 실제 모바일 빌드는 아직 실행하지 못했습니다. 패치에 GitHub Actions 품질 검사 및 Android 디버그 APK 빌드, 수동 iOS 빌드가 포함됩니다. 변경된 lockfiles는 pub get / pod install로 갱신하세요.
 
 ## 출시 준비
 - [개발 계획](DEVELOPMENT_PLAN.md)
@@ -32,3 +32,7 @@ flutter build ios --simulator
 - [개인정보 처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)
 
 기존 SharedPreferences 데이터는 SQLite에 복사되며 원본은 복구용으로 보존됩니다. 기존 일반 기록을 데일리 기록으로 추정하지 않습니다. 새 데일리 기록부터 UTC 일자를 기록합니다.
+
+- 1.1.1부터 힌트 공개 시 사용 횟수가 차감되고 Undo/타임머신으로 환불되지 않습니다.
+- 연습 모드는 다음 일반 게임에 적용되며 데일리 게임은 항상 3회 오답 제한을 유지합니다.
+- 데일리 생성에 엄격한 난이도 범위를 적용했습니다. 과거 앱 버전과 같은 UTC 날짜의 퍼즐이 다를 수 있지만 저장된 진행/기록은 변경하지 않습니다.

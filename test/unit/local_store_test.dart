@@ -69,4 +69,74 @@ void main() {
       expect(await store.loadRecords(), hasLength(2));
     },
   );
+  test('upgrades SQLite v1 without deleting data, serializes writes', () async {
+    final dir = await Directory.systemTemp.createTemp('sudoku-v1-');
+    final dbPath = '${dir.path}/upgrade.db';
+    final old = await databaseFactoryFfi.openDatabase(
+      dbPath,
+      options: OpenDatabaseOptions(
+        version: 1,
+        onCreate: (db, _) async {
+          await db.execute(
+            'CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
+          );
+          await db.execute(
+            'CREATE TABLE records (id TEXT PRIMARY KEY, date TEXT NOT NULL, payload TEXT NOT NULL)',
+          );
+        },
+      ),
+    );
+    final date = '2026-11-25T00:00:00Z';
+    final record = {
+      'date': date,
+      'won': true,
+      'difficulty': 'easy',
+      'seconds': 23,
+      'mistakes': 0,
+      'hints': 0,
+    };
+    await old.insert('kv', {'key': 'migrated', 'value': '1'});
+    await old.insert('kv', {
+      'key': 'settings',
+      'value': jsonEncode({'theme': 'dark'}),
+    });
+    await old.insert('records', {
+      'id': 'old',
+      'date': date,
+      'payload': jsonEncode(record),
+    });
+    await old.insert('records', {
+      'id': 'malformed',
+      'date': date,
+      'payload': '{"date":"bad"}',
+    });
+    await old.close();
+    SharedPreferences.setMockInitialValues({
+      'game_records_v1': [jsonEncode(record)],
+    });
+    final store = LocalStore(factory: databaseFactoryFfi, databasePath: dbPath);
+    addTearDown(() async {
+      await store.close();
+      await dir.delete(recursive: true);
+    });
+    expect((await store.loadSettings())?['theme'], 'dark');
+    expect(await store.loadRecords(), hasLength(1));
+    await Future.wait([
+      store.saveSettings({'theme': 'light'}),
+      store.saveSettings({'theme': 'dark'}),
+      store.saveSettings({'theme': 'system'}),
+    ]);
+    expect((await store.loadSettings())?['theme'], 'system');
+    await store.close();
+    final upgraded = await databaseFactoryFfi.openDatabase(dbPath);
+    expect(await upgraded.getVersion(), 2);
+    expect(await upgraded.query('records'), hasLength(2));
+    expect(
+      await upgraded.rawQuery(
+        "SELECT name FROM sqlite_master WHERE type='index' AND name='records_date_idx'",
+      ),
+      hasLength(1),
+    );
+    await upgraded.close();
+  });
 }

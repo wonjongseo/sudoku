@@ -18,14 +18,14 @@
 - `flutter build appbundle --release` 실행 후 내부 테스트 트랙에서 확인.
 
 ## 광고
-- 기본값: Google 공식 테스트 애플리케이션/광고 단위 ID. 광고가 없거나 거절되더라도 오프라인 게임 가능.
+- Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release: 실제 광고 단위가 모두 지정되지 않으면 SDK 광고 요청 비활성. 광고가 없거나 거절되어도 오프라인 게임 가능.
 - AdMob Console에서 플랫폼별 App ID, banner, rewarded unit 및 동의 메시지 등록.
 - Android: 빌드 시 환경변수 ORG_GRADLE_PROJECT_ADMOB_APP_ID=실제 Android App ID 설정.
 - iOS: ios/Flutter/AdsRelease.local.xcconfig에 ADMOB_APP_ID = 실제 iOS App ID 입력. 파일은 gitignore 적용. 실제 릴리스에만 사용.
 - Dart 릴리스 플래그: --dart-define=ADMOB_ANDROID_BANNER=... --dart-define=ADMOB_ANDROID_REWARD=... --dart-define=ADMOB_IOS_BANNER=... --dart-define=ADMOB_IOS_REWARD=...
 - iOS SKAdNetwork 식별자 목록 및 개인정보 표시 필요 여부는 실제 채택 SDK와 광고 설정을 검토 후 적용.
 - UMP에서 동의 필요 지역 / 거부 / 수정 / 오프라인 / 폼 실패 / 이미 동의한 경우 확인.
-- 보상형 광고는 힌트 2회 소진 후 사용자 선택으로만 실행. 보상 콜백을 수신한 경우에만 1회 추가.
+- 보상형 광고는 힌트 2회 소진 후 사용자 선택으로만 실행. 보상 콜백을 수신한 경우에만 1회 추가. 공개한 힌트는 취소 또는 Undo를 해도 차감 유지. 광고 동의나 보상을 받은 실제 기기 동작은 미검증.
 - 앱 수익화 정책과 사용 연령층에 적합한 광고 설정을 운영자 확인.
 
 ## 후원 IAP (소비성)
@@ -46,7 +46,7 @@
 - 9개 언어 길이와 원어민 문구 검수. 현재 지원 언어는 모두 LTR; RTL 언어를 추가할 때 별도 시험.
 - 광고·결제 테스트와 장애 상황에서 게임 진행 가능 여부.
 - Privacy policy URL, Data safety, App Privacy, 연령 등급, 스토어 심사 제출.
-- 실제 앱 아이콘, 기기별 실제 스크린샷, 운영자 연락처, 스토어 지역/가격은 출시 전 준비.
+- 새 앱 아이콘이 포함되어 있습니다. 기기별 실제 스크린샷, 운영자 연락처, 스토어 지역/가격은 출시 전 준비.
 
 ## 스토어 문구 초안
 | 언어 | 앱 이름 | 짧은 설명 |
@@ -63,3 +63,32 @@ Enjoy a new Sudoku challenge every day. Choose from four difficulty levels, use 
 
 ### 日本語
 毎日新しい数独に挑戦。4段階の難易度、メモ、論理ヒント、リプレイで自分のペースで楽しめます。デイリーチャレンジや記録を確認し、QRコードで同じ問題を共有できます。アカウントなしでオフラインプレイが可能。広告や任意の支援購入にはネット接続が必要です。
+
+## 출시 전 입력 검사 (필수 수락 테스트 별도)
+
+- GitHub Actions: main push/PR에서 품질 검사 및 Android 디버그 빌드.
+  iOS는 workflow_dispatch에서 ios_build 선택 시 macOS 빌드(사용량 확인).
+  CI는 서명/업로드/배포하지 않습니다.
+- Flutter 3.38.9 (Dart 3.10.8) 또는 호환 버전을 사용합니다.
+
+1. cp tool/admob.release.example.json admob.release.json 후 광고 단위 4개를 실제 ID로 변경.
+2. Android: ORG_GRADLE_PROJECT_ADMOB_APP_ID 설정 및 android/key.properties 작성.
+3. iOS: ios/Flutter/AdsRelease.local.xcconfig에 실제 App ID를 지정. Debug/Profile은 테스트 ID 유지.
+4. 개인정보 정책의 운영자/문의처/시행일을 확정하고 HTTPS 공개 URL 준비.
+5. python3 tool/check_release.py --platform android --ads-config admob.release.json --privacy-url YOUR_HTTPS_URL (iOS는 --platform ios) 실행.
+6. Android: flutter build appbundle --release --dart-define-from-file=admob.release.json
+   iOS: flutter build ipa --release --dart-define-from-file=admob.release.json
+7. 실제 AdMob 동의/광고, 스토어 상품, 서명, 심사 수락 테스트를 별도로 수행.
+
+입력 검사기는 형식·파일·미확정 값만 검증하며 광고 ID 소유권, 정책 문서 법적 준수,
+URL 실제 공개 여부, 결제 상품 등록, 서명 성공 및 심사 통과를 보장하지 않습니다.
+개인 서명 파일과 광고 로컬 설정은 커밋하지 않습니다.
+
+### 게임 정책 수락 테스트 (신규)
+
+- 힌트 요청 사전 확인 취소는 무료; 힌트 공개 후 취소 및 앱 재실행은 차감 유지.
+- Undo/Redo/타임머신으로 오답, 사용 힌트, 광고 보상 수, 시간은 환불되지 않음.
+- 연습 모드는 다음 일반 게임만 적용하며 데일리 오답 3회 제한 유지.
+- SQLite v1 DB 업그레이드에서 기존 설정/진행/기록 유지, 저장 실패 시 사용자 안내와 결과 재저장.
+- 동일 시드 재현성, 각 난이도 단서/점수 엄격 확인, 제한 생성 fallback.
+- 320px 소형, 가로, 태블릿, 확대 글꼴(위젯 테스트와 실제 기기 모두 필요).

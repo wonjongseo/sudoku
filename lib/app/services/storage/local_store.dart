@@ -3,6 +3,8 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../data/models/game_state.dart';
+import '../../core/enums/difficulty.dart';
+import '../../sudoku/engine/sudoku_engine.dart';
 
 /// SQLite is the source of truth. Legacy preferences are imported once.
 class LocalStore {
@@ -13,19 +15,87 @@ class LocalStore {
   final String? _path;
 
   Future<void> close() async {
+    await _writes;
     final opening = _opening;
     _opening = null;
     if (opening != null) await (await opening).close();
   }
 
   Future<Database>? _opening;
-  Future<Database> get _db => _opening ??= _open();
+  Future<void> _writes = Future.value();
+  Future<Database> get _db {
+    if (_opening != null) return _opening!;
+    return _opening = _open().catchError((Object error, StackTrace trace) {
+      _opening = null;
+      Error.throwWithStackTrace(error, trace);
+    });
+  }
+
+  // Queue writes in request order. Snapshots are encoded before enqueuing.
+  Future<void> _write(Future<void> Function() action) {
+    final next = _writes.then((_) => action());
+    _writes = next.catchError((Object _) {});
+    return next;
+  }
+
+  static bool _validRecord(Map<String, dynamic> record) =>
+      record['date'] is String &&
+      DateTime.tryParse(record['date'] as String) != null &&
+      record['won'] is bool &&
+      Difficulty.values.any((d) => d.name == record['difficulty']) &&
+      record['seconds'] is int &&
+      (record['seconds'] as int) >= 0 &&
+      record['mistakes'] is int &&
+      (record['mistakes'] as int) >= 0 &&
+      record['hints'] is int &&
+      (record['hints'] as int) >= 0;
+
+  static Map<String, dynamic> _safeReplay(Map<String, dynamic> record) {
+    bool boardIsValid(Object? value) =>
+        value is List &&
+        value.length == 81 &&
+        value.every((n) => n is int && n >= 0 && n <= 9);
+    final frames = record['frames'];
+    final puzzle = record['puzzle'];
+    if (!boardIsValid(puzzle) ||
+        frames is! List ||
+        frames.isEmpty ||
+        !frames.every(boardIsValid)) {
+      return {...record}
+        ..remove('frames')
+        ..remove('noteFrames');
+    }
+    final notes = record['noteFrames'];
+    if (notes is List &&
+        notes.length == frames.length &&
+        notes.every(
+          (frame) =>
+              frame is List &&
+              frame.length == 81 &&
+              frame.every(
+                (row) =>
+                    row is List &&
+                    row.every((n) => n is int && n >= 1 && n <= 9),
+              ),
+        )) {
+      return record;
+    }
+    return {...record}..remove('noteFrames');
+  }
 
   Future<Database> _open() async {
     final db = await _factory.openDatabase(
       _path ?? p.join(await _factory.getDatabasesPath(), 'daily_sudoku.db'),
       options: OpenDatabaseOptions(
-        version: 1,
+        version: 2,
+        // v1 already has the same data tables; add an order index non-destructively.
+        onUpgrade: (db, oldVersion, _) async {
+          if (oldVersion < 2) {
+            await db.execute(
+              'CREATE INDEX IF NOT EXISTS records_date_idx ON records(date DESC)',
+            );
+          }
+        },
         onCreate: (db, _) async {
           await db.execute(
             'CREATE TABLE kv (key TEXT PRIMARY KEY, value TEXT NOT NULL)',
@@ -33,58 +103,67 @@ class LocalStore {
           await db.execute(
             'CREATE TABLE records (id TEXT PRIMARY KEY, date TEXT NOT NULL, payload TEXT NOT NULL)',
           );
+          await db.execute(
+            'CREATE INDEX records_date_idx ON records(date DESC)',
+          );
         },
       ),
     );
-    final prefs = await SharedPreferences.getInstance();
-    await db.transaction((txn) async {
-      final migrated = await txn.query(
-        'kv',
-        where: 'key = ?',
-        whereArgs: ['migrated'],
-      );
-      if (migrated.isNotEmpty) return;
-      for (final entry in {
-        'active': 'active_game_v1',
-        'settings': 'user_settings_v1',
-      }.entries) {
-        final value = prefs.getString(entry.value);
-        if (value != null) {
-          await txn.insert('kv', {
-            'key': entry.key,
-            'value': value,
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await db.transaction((txn) async {
+        final migrated = await txn.query(
+          'kv',
+          where: 'key = ?',
+          whereArgs: ['migrated'],
+        );
+        if (migrated.isNotEmpty) return;
+        for (final entry in {
+          'active': 'active_game_v1',
+          'settings': 'user_settings_v1',
+        }.entries) {
+          final value = prefs.getString(entry.value);
+          if (value != null) {
+            await txn.insert('kv', {
+              'key': entry.key,
+              'value': value,
+            }, conflictAlgorithm: ConflictAlgorithm.ignore);
+          }
+        }
+        final legacy = prefs.getStringList('game_records_v1') ?? [];
+        for (var i = 0; i < legacy.length; i++) {
+          Map<String, dynamic> record;
+          try {
+            record = jsonDecode(legacy[i]) as Map<String, dynamic>;
+            if (!_validRecord(record)) continue;
+          } catch (_) {
+            // Retain the original preferences for recovery.
+            continue;
+          }
+          await txn.insert('records', {
+            'id': 'legacy-$i',
+            'date': record['date'] as String,
+            'payload': legacy[i],
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
-      }
-      final legacy = prefs.getStringList('game_records_v1') ?? [];
-      for (var i = 0; i < legacy.length; i++) {
-        Map<String, dynamic> record;
-        try {
-          record = jsonDecode(legacy[i]) as Map<String, dynamic>;
-          if (DateTime.tryParse(record['date'] as String) == null) continue;
-        } catch (_) {
-          // Retain the original preferences for recovery.
-          continue;
-        }
-        await txn.insert('records', {
-          'id': 'legacy-$i',
-          'date': record['date'] as String,
-          'payload': legacy[i],
-        }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      }
-      await txn.insert('kv', {'key': 'migrated', 'value': '1'});
-    });
-    return db;
+        await txn.insert('kv', {'key': 'migrated', 'value': '1'});
+      });
+      return db;
+    } catch (_) {
+      await db.close();
+      rethrow;
+    }
   }
 
-  Future<void> _put(String key, String value) async {
+  Future<void> _put(String key, String value) => _write(() async {
     await (await _db).insert('kv', {
       'key': key,
       'value': value,
     }, conflictAlgorithm: ConflictAlgorithm.replace);
-  }
+  });
 
   Future<String?> _get(String key) async {
+    await _writes;
     final rows = await (await _db).query(
       'kv',
       where: 'key = ?',
@@ -119,47 +198,90 @@ class LocalStore {
           state.puzzle.length != 81 ||
           state.solution.length != 81 ||
           state.notes.length != 81 ||
-          state.excluded.length != 81) {
+          state.excluded.length != 81 ||
+          !SudokuEngine.isValidPartial(state.puzzle) ||
+          !SudokuEngine.isComplete(state.solution) ||
+          state.board.any((v) => v < 0 || v > 9) ||
+          state.notes.any((r) => r.any((v) => v < 1 || v > 9)) ||
+          state.excluded.any((r) => r.any((v) => v < 1 || v > 9)) ||
+          List.generate(81, (i) => i).any(
+            (i) =>
+                state.puzzle[i] != 0 &&
+                (state.puzzle[i] != state.board[i] ||
+                    state.puzzle[i] != state.solution[i]),
+          ) ||
+          !['playing', 'over', 'complete'].contains(state.status) ||
+          state.mistakes < 0 ||
+          state.hints < 0 ||
+          state.elapsedSeconds < 0) {
+        await _put('active_recovery', value);
         return null;
       }
+      // Prune malformed old snapshots without discarding a valid active game.
+      bool validSnapshot(Map<String, Object?> item) {
+        try {
+          final copy = GameState.fromJson({
+            ...state.toJson(),
+            'undoStack': [],
+            'redoStack': [],
+            'actionHistory': [],
+          });
+          copy.restoreBoard(item, autoNotes: false);
+          return true;
+        } catch (_) {
+          return false;
+        }
+      }
+
+      state.undoStack = state.undoStack.where(validSnapshot).toList();
+      state.redoStack = state.redoStack.where(validSnapshot).toList();
       return state;
     } catch (_) {
+      await _put('active_recovery', value);
       return null;
     }
   }
 
-  Future<void> clearGame() async {
+  Future<void> clearGame() => _write(() async {
     await (await _db).delete('kv', where: 'key = ?', whereArgs: ['active']);
-  }
+  });
 
   Future<void> finishGame(GameState state, Map<String, Object?> record) async {
     final payload = jsonEncode(record);
     final id = state.startedAt.toIso8601String();
     final saved = jsonEncode(state.toJson());
-    await (await _db).transaction((txn) async {
-      await txn.insert('records', {
-        'id': id,
-        'date': record['date'],
-        'payload': payload,
-      }, conflictAlgorithm: ConflictAlgorithm.ignore);
-      // Keep the result for next launch, atomically with its history record.
-      await txn.insert('kv', {
-        'key': 'active',
-        'value': saved,
-      }, conflictAlgorithm: ConflictAlgorithm.replace);
+    await _write(() async {
+      await (await _db).transaction((txn) async {
+        await txn.insert('records', {
+          'id': id,
+          'date': record['date'],
+          'payload': payload,
+        }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        // Keep the result for next launch, atomically with its history record.
+        await txn.insert('kv', {
+          'key': 'active',
+          'value': saved,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
+      });
     });
   }
 
   Future<List<Map<String, dynamic>>> loadRecords() async {
+    await _writes;
     final rows = await (await _db).query('records', orderBy: 'date DESC');
     final records = <Map<String, dynamic>>[];
     for (final row in rows) {
       try {
-        records.add(
-          jsonDecode(row['payload'] as String) as Map<String, dynamic>,
-        );
+        final record =
+            jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+        if (_validRecord(record)) records.add(_safeReplay(record));
       } catch (_) {}
     }
+    records.sort(
+      (a, b) => DateTime.parse(
+        b['date'] as String,
+      ).compareTo(DateTime.parse(a['date'] as String)),
+    );
     return records;
   }
 }

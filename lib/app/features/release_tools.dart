@@ -111,8 +111,12 @@ class _ReplayPageState extends State<ReplayPage> {
                           alignment: Alignment.center,
                           decoration: BoxDecoration(
                             border: Border(
-                              right: BorderSide(width: i % 3 == 2 ? 2 : .5),
+                              right: BorderSide(
+                                color: Theme.of(context).colorScheme.outline,
+                                width: i % 3 == 2 ? 2 : .5,
+                              ),
                               bottom: BorderSide(
+                                color: Theme.of(context).colorScheme.outline,
                                 width: i ~/ 9 % 3 == 2 ? 2 : .5,
                               ),
                             ),

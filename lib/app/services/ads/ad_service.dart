@@ -9,6 +9,18 @@ class AdService extends ChangeNotifier {
   bool _initialized = false;
   bool privacyRequired = false;
   bool _rewardBusy = false;
+  bool _consentResolved = false;
+  Future<void>? _starting;
+  DateTime? _lastConsentAttempt;
+
+  // Production ads are disabled unless real unit IDs were supplied.
+  static bool get configured =>
+      supported &&
+      (!kReleaseMode ||
+          (_isProductionUnit(bannerId) && _isProductionUnit(rewardId)));
+  static bool _isProductionUnit(String id) =>
+      RegExp(r'^ca-app-pub-[0-9]+/[0-9]+$').hasMatch(id) &&
+      !id.startsWith('ca-app-pub-3940256099942544/');
   static bool get supported =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -40,13 +52,44 @@ class AdService extends ChangeNotifier {
             : 'ca-app-pub-3940256099942544/1712485313');
 
   Future<void> start() async {
-    if (!supported) return;
+    if (!configured || _consentResolved) return;
+    if (_starting != null) return _starting!;
+    final task = _startConsent();
+    _starting = task;
+    try {
+      await task;
+    } finally {
+      if (identical(_starting, task)) _starting = null;
+    }
+  }
+
+  Future<void> resume() async {
+    if (!configured || ready || _starting != null) return;
+    if (_lastConsentAttempt != null &&
+        DateTime.now().difference(_lastConsentAttempt!) <
+            const Duration(seconds: 30))
+      return;
+    try {
+      if (_consentResolved) {
+        _lastConsentAttempt = DateTime.now();
+        await _refresh();
+      } else {
+        await start();
+      }
+    } catch (_) {
+      // Retry on a future foreground event; gameplay remains available.
+    }
+  }
+
+  Future<void> _startConsent() async {
+    _lastConsentAttempt = DateTime.now();
     final done = Completer<void>();
     try {
       ConsentInformation.instance.requestConsentInfoUpdate(
         ConsentRequestParameters(),
         () {
           ConsentForm.loadAndShowConsentFormIfRequired((error) {
+            _consentResolved = error == null;
             if (!done.isCompleted) done.complete();
           });
         },
@@ -76,15 +119,19 @@ class AdService extends ChangeNotifier {
   }
 
   Future<void> showPrivacyOptions() async {
-    if (!supported) return;
+    if (!configured || _starting != null) return;
     final done = Completer<void>();
+    ready = false;
+    notifyListeners();
     try {
       ConsentForm.showPrivacyOptionsForm((error) {
         if (!done.isCompleted) done.complete();
       });
       await done.future.timeout(const Duration(seconds: 30));
       await _refresh();
-    } catch (_) {}
+    } catch (_) {
+      _consentResolved = false;
+    }
   }
 
   Future<bool> reward() async {
@@ -155,6 +202,30 @@ class SudokuBanner extends StatefulWidget {
 class _SudokuBannerState extends State<SudokuBanner> {
   BannerAd? _ad;
   bool _loaded = false;
+  Timer? _retry;
+  int _failures = 0;
+
+  void _scheduleRetry() {
+    if (!mounted || !widget.service.ready || _retry != null) return;
+    // Bound retries to 1 minute, avoiding a tight loop when offline.
+    final delay = (5 * (1 << _failures.clamp(0, 4))).clamp(5, 60);
+    _failures++;
+    _retry = Timer(Duration(seconds: delay), () {
+      _retry = null;
+      if (mounted) _update();
+    });
+  }
+
+  void _onLoadFailure(Ad ad) {
+    if (!identical(ad, _ad)) return;
+    ad.dispose();
+    _ad = null;
+    if (mounted) {
+      setState(() => _loaded = false);
+      _scheduleRetry();
+    }
+  }
+
   @override
   void initState() {
     super.initState();
@@ -164,35 +235,39 @@ class _SudokuBannerState extends State<SudokuBanner> {
 
   void _update() {
     if (!widget.service.ready) {
+      _retry?.cancel();
+      _retry = null;
+      _failures = 0;
       _ad?.dispose();
       _ad = null;
       if (mounted) setState(() => _loaded = false);
       return;
     }
-    if (_ad != null) return;
-    _ad = BannerAd(
+    if (_ad != null || _retry != null) return;
+    final ad = BannerAd(
       size: AdSize.banner,
       adUnitId: AdService.bannerId,
       request: const AdRequest(nonPersonalizedAds: true),
       listener: BannerAdListener(
         onAdLoaded: (ad) {
-          if (mounted && identical(ad, _ad)) setState(() => _loaded = true);
-        },
-        onAdFailedToLoad: (ad, error) {
-          ad.dispose();
-          if (identical(ad, _ad)) {
-            _ad = null;
-            if (mounted) setState(() => _loaded = false);
+          if (mounted && identical(ad, _ad)) {
+            _failures = 0;
+            setState(() => _loaded = true);
           }
         },
+        onAdFailedToLoad: (ad, error) => _onLoadFailure(ad),
       ),
-    )..load();
+    );
+    _ad = ad;
+    unawaited(ad.load().catchError((Object _) => _onLoadFailure(ad)));
   }
 
   @override
   void dispose() {
     widget.service.removeListener(_update);
+    _retry?.cancel();
     _ad?.dispose();
+    _ad = null;
     super.dispose();
   }
 

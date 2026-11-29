@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:io';
+import 'package:flutter/foundation.dart';
 
 import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
@@ -11,7 +13,10 @@ class SupportService extends GetxController {
     'com.dailygrid.sudoku.support.large',
   };
 
-  final InAppPurchase _store = InAppPurchase.instance;
+  SupportService({bool? enabled})
+    : _enabled = enabled ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
+  final bool _enabled;
+  InAppPurchase get _store => InAppPurchase.instance;
   final products = <ProductDetails>[].obs;
   final available = false.obs;
   final busy = false.obs;
@@ -19,46 +24,61 @@ class SupportService extends GetxController {
   void Function(bool)? _onComplete;
   Future<void>? _query;
   bool _handling = false;
+  Future<void> _purchaseQueue = Future.value();
 
   Future<void> initialize({required void Function(bool) onComplete}) async {
     _onComplete = onComplete;
-    _subscription ??= _store.purchaseStream.listen(
-      (purchases) async {
-        if (purchases.isEmpty) return;
-        _handling = true;
-        try {
-          for (final purchase in purchases) {
-            if (!productIds.contains(purchase.productID)) continue;
-            if (purchase.status == PurchaseStatus.pending) {
-              busy.value = true;
-              continue;
-            }
-            final success =
-                purchase.status == PurchaseStatus.purchased ||
-                purchase.status == PurchaseStatus.restored;
-            if (purchase.pendingCompletePurchase) {
-              await _store.completePurchase(purchase);
-            }
-            busy.value = false;
-            _onComplete?.call(success);
-          }
-        } catch (_) {
+    if (!_enabled) return;
+    try {
+      _subscription ??= _store.purchaseStream.listen(
+        (purchases) {
+          // The stream may emit again before an async completion finishes.
+          _purchaseQueue = _purchaseQueue.then(
+            (_) => _handlePurchases(purchases),
+          );
+        },
+        onError: (_) {
           busy.value = false;
           _onComplete?.call(false);
-        } finally {
-          _handling = false;
-        }
-      },
-      onError: (_) {
-        busy.value = false;
-        _onComplete?.call(false);
-      },
-    );
+        },
+      );
+    } catch (_) {
+      available.value = false;
+      products.clear();
+      return;
+    }
     final future = _query ??= _loadProducts();
     try {
       await future;
     } finally {
       if (identical(_query, future)) _query = null;
+    }
+  }
+
+  Future<void> _handlePurchases(List<PurchaseDetails> purchases) async {
+    if (purchases.isEmpty) return;
+    _handling = true;
+    try {
+      for (final purchase in purchases) {
+        if (!productIds.contains(purchase.productID)) continue;
+        if (purchase.status == PurchaseStatus.pending) {
+          busy.value = true;
+          continue;
+        }
+        final success =
+            purchase.status == PurchaseStatus.purchased ||
+            purchase.status == PurchaseStatus.restored;
+        if (purchase.pendingCompletePurchase) {
+          await _store.completePurchase(purchase);
+        }
+        busy.value = false;
+        _onComplete?.call(success);
+      }
+    } catch (_) {
+      busy.value = false;
+      _onComplete?.call(false);
+    } finally {
+      _handling = false;
     }
   }
 
@@ -80,11 +100,13 @@ class SupportService extends GetxController {
   }
 
   Future<void> support(ProductDetails product) async {
-    if (busy.value ||
+    if (!_enabled ||
+        busy.value ||
         _handling ||
         !available.value ||
-        !productIds.contains(product.id))
+        !productIds.contains(product.id)) {
       return;
+    }
     busy.value = true;
     try {
       final result = await _store.buyConsumable(
@@ -104,6 +126,7 @@ class SupportService extends GetxController {
   @override
   void onClose() {
     _subscription?.cancel();
+    _onComplete = null;
     super.onClose();
   }
 }

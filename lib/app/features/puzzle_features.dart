@@ -12,6 +12,9 @@ class PuzzleCode {
         !RegExp(r'^[0-9]{81}$').hasMatch(parts[2])) {
       throw const FormatException('Invalid puzzle code');
     }
+    if (!Difficulty.values.any((d) => d.name == parts[1])) {
+      throw const FormatException('Invalid difficulty');
+    }
     final difficulty = Difficulty.values.byName(parts[1]);
     final puzzle = parts[2].split('').map(int.parse).toList();
     if (!SudokuEngine.isValidPartial(puzzle) ||

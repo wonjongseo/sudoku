@@ -20,6 +20,8 @@ class GameState {
     this.selected = 40,
     this.noteMode = false,
     this.bonusHints = 0,
+    this.paused = false,
+    this.practiceMode,
     List<List<int>>? excluded,
   }) : excluded =
            excluded?.map((e) => [...e]).toList() ??
@@ -41,7 +43,66 @@ class GameState {
   DateTime startedAt;
   String? dailyDate;
   int selected, bonusHints;
-  bool noteMode;
+  bool noteMode, paused;
+  // Null only for games saved by older versions. Resolve from legacy settings.
+  bool? practiceMode;
+
+  int get hintLimit => 2 + bonusHints;
+  bool get canRevealHint => hints < hintLimit;
+  bool get mistakeLimitReached => practiceMode != true && mistakes >= 3;
+
+  void grantRewardHint() => bonusHints++;
+  bool consumeHint() {
+    if (!canRevealHint) return false;
+    hints++;
+    return true;
+  }
+
+  void recordMistake() => mistakes++;
+  void recordAction(Map<String, Object?> action) {
+    actionHistory.add(action);
+    if (actionHistory.length > 500) actionHistory.removeAt(0);
+  }
+
+  /// Board snapshots never refund used hints, mistakes, ad credits or time.
+  Map<String, Object?> captureBoard({required bool autoNotes}) => {
+    'board': [...board],
+    'excluded': excluded.map((n) => [...n]).toList(),
+    'notes': notes.map((n) => [...n]).toList(),
+    'selected': selected,
+    'noteMode': noteMode,
+    'autoNotes': autoNotes,
+  };
+
+  bool restoreBoard(Map<String, Object?> snapshot, {required bool autoNotes}) {
+    final nextBoard = List<int>.from(snapshot['board'] as List);
+    final nextNotes = (snapshot['notes'] as List)
+        .map((n) => List<int>.from(n as List))
+        .toList();
+    final nextExcluded =
+        (snapshot['excluded'] as List? ?? List.generate(81, (_) => <int>[]))
+            .map((n) => List<int>.from(n as List))
+            .toList();
+    if (nextBoard.length != 81 ||
+        nextNotes.length != 81 ||
+        nextExcluded.length != 81 ||
+        nextBoard.any((n) => n < 0 || n > 9) ||
+        nextNotes.any((row) => row.any((n) => n < 1 || n > 9)) ||
+        nextExcluded.any((row) => row.any((n) => n < 1 || n > 9)) ||
+        List.generate(
+          81,
+          (i) => i,
+        ).any((i) => puzzle[i] != 0 && nextBoard[i] != puzzle[i])) {
+      throw const FormatException('Invalid snapshot');
+    }
+    board = nextBoard;
+    excluded = nextExcluded;
+    notes = nextNotes;
+    selected = (snapshot['selected'] as int? ?? selected).clamp(0, 80);
+    noteMode = snapshot['noteMode'] as bool? ?? noteMode;
+    return snapshot['autoNotes'] as bool? ?? autoNotes;
+  }
+
   List<List<int>> excluded;
 
   Map<String, Object?> toJson() => {
@@ -50,6 +111,8 @@ class GameState {
     'selected': selected,
     'noteMode': noteMode,
     'bonusHints': bonusHints,
+    'paused': paused,
+    'practiceMode': practiceMode,
     'excluded': excluded,
     'solution': solution,
     'board': board,
@@ -70,7 +133,9 @@ class GameState {
     dailyDate: json['dailyDate'] as String?,
     selected: (json['selected'] as int? ?? 40).clamp(0, 80),
     noteMode: json['noteMode'] as bool? ?? false,
-    bonusHints: json['bonusHints'] as int? ?? 0,
+    bonusHints: (json['bonusHints'] as int? ?? 0).clamp(0, 1 << 30),
+    paused: json['paused'] as bool? ?? false,
+    practiceMode: json['practiceMode'] as bool?,
     excluded: (json['excluded'] as List?)
         ?.map((e) => List<int>.from(e as List))
         .toList(),
