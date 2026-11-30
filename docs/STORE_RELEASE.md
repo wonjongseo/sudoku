@@ -20,12 +20,12 @@
 ## 광고
 - Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release: 실제 ID가 있는 광고 형식만 요청. 광고가 없거나 거절되어도 오프라인 게임 가능.
 - AdMob Console에서 플랫폼별 App ID, banner 및 동의 메시지 등록. rewarded unit은 보상형 광고가 필요한 경우 추가.
-- Android: 실제 앱 ID는 android/app/build.gradle.kts, 실제 배너 ID는 AdService의 Release 기본값에 반영. ORG_GRADLE_PROJECT_ADMOB_APP_ID로 앱 ID를 덮어쓸 수 있음.
-- iOS: 실제 앱 ID는 ios/Flutter/Release.xcconfig, 실제 배너 ID는 AdService의 Release 기본값에 반영. 기존 AdsRelease.local.xcconfig로 앱 ID를 덮어쓸 수 있음. Xcode 기본 Run은 Debug.
+- Android: 실제 앱 ID는 android/app/build.gradle.kts, 배너/보상형 ID는 AdService의 Release 기본값에 반영. ORG_GRADLE_PROJECT_ADMOB_APP_ID로 앱 ID를 덮어쓸 수 있음.
+- iOS: 실제 앱 ID는 ios/Flutter/Release.xcconfig, 배너/보상형 ID는 AdService의 Release 기본값에 반영. 기존 AdsRelease.local.xcconfig로 앱 ID를 덮어쓸 수 있음. Xcode 기본 Run은 Debug.
 - Dart 릴리스 플래그: --dart-define=ADMOB_ANDROID_BANNER=... --dart-define=ADMOB_ANDROID_REWARD=... --dart-define=ADMOB_IOS_BANNER=... --dart-define=ADMOB_IOS_REWARD=...
 - iOS Info.plist에는 Google 공식 가이드의 SKAdNetwork 식별자 50개 포함. 광고·개인정보 표시 및 향후 SDK 변경 시 목록 갱신 필요.
-- iOS 보상형 광고 ID는 아직 미등록. 배너는 별도로 작동하며 실제 보상형 ID 등록 전에는 추가 힌트 광고 비활성.
-- iOS 배너 기본값만 사용할 때는 flutter build ipa --release로 빌드 가능. JSON 기반 --dart-define-from-file 전달 시에는 실제 ID 또는 비어 있는 보상형 키를 사용.
+- Android/iOS 배너 및 보상형 광고 ID 4개 등록 완료. 보상형은 광고 시청 보상 콜백 성공 시 힌트 1회 지급. 광고가 준비되지 않으면 보상 없음.
+- 등록된 광고 ID 기본값을 사용할 때 Android는 flutter build appbundle --release, iOS는 flutter build ipa --release로 빌드 가능. JSON 기반 --dart-define-from-file 사용 시 실제 ID가 반영된 최신 파일 사용.
 - UMP에서 동의 필요 지역 / 거부 / 수정 / 오프라인 / 폼 실패 / 이미 동의한 경우 확인.
 - 보상형 광고는 힌트 2회 소진 후 사용자 선택으로만 실행. 보상 콜백을 수신한 경우에만 1회 추가. 공개한 힌트는 취소 또는 Undo를 해도 차감 유지. 광고 동의나 보상을 받은 실제 기기 동작은 미검증.
 - 앱 수익화 정책과 사용 연령층에 적합한 광고 설정을 운영자 확인.
@@ -73,7 +73,7 @@ Enjoy a new Sudoku challenge every day. Choose from four difficulty levels, use 
   CI는 서명/업로드/배포하지 않습니다.
 - Flutter 3.38.9 (Dart 3.10.8) 또는 호환 버전을 사용합니다.
 
-1. cp tool/admob.release.example.json admob.release.json 후 출시 플랫폼의 배너 ID 확인. 보상형 ID가 없으면 빈 문자열로 유지.
+1. cp tool/admob.release.example.json admob.release.json 후 출시 플랫폼의 배너/보상형 ID 확인. 보상형을 의도적으로 끄려는 경우에만 보상형 키를 빈 문자열로 설정.
 2. Android: build.gradle.kts의 실제 App ID 확인 및 android/key.properties 작성. Debug/Profile은 테스트 ID 유지.
 3. iOS: Release.xcconfig의 실제 App ID를 확인. AdsRelease.local.xcconfig가 있으면 이 파일이 우선. Debug/Profile은 테스트 ID 유지.
 4. 개인정보 정책의 운영자/문의처/시행일을 확정하고 HTTPS 공개 URL 준비.

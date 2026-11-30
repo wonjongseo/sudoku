@@ -47,13 +47,13 @@ class AdService extends ChangeNotifier {
       ? (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_ANDROID_REWARD',
-                defaultValue: '',
+                defaultValue: 'ca-app-pub-9712392194582442/6691236005',
               )
             : 'ca-app-pub-3940256099942544/5224354917')
       : (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_IOS_REWARD',
-                defaultValue: '',
+                defaultValue: 'ca-app-pub-9712392194582442/7899220943',
               )
             : 'ca-app-pub-3940256099942544/1712485313');
 
