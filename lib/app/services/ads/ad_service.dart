@@ -13,14 +13,20 @@ class AdService extends ChangeNotifier {
   Future<void>? _starting;
   DateTime? _lastConsentAttempt;
 
-  // Production ads are disabled unless real unit IDs were supplied.
-  static bool get configured =>
-      supported &&
-      (!kReleaseMode ||
-          (_isProductionUnit(bannerId) && _isProductionUnit(rewardId)));
-  static bool _isProductionUnit(String id) =>
+  // Initialize when at least one ad format is available.
+  // Never request sample ad units in a release build.
+  static bool get configured => bannerConfigured || rewardConfigured;
+
+  static bool get bannerConfigured =>
+      supported && isUnitUsable(bannerId, release: kReleaseMode);
+
+  static bool get rewardConfigured =>
+      supported && isUnitUsable(rewardId, release: kReleaseMode);
+
+  @visibleForTesting
+  static bool isUnitUsable(String id, {required bool release}) =>
       RegExp(r'^ca-app-pub-[0-9]+/[0-9]+$').hasMatch(id) &&
-      !id.startsWith('ca-app-pub-3940256099942544/');
+      (!release || !id.startsWith('ca-app-pub-3940256099942544/'));
   static bool get supported =>
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
@@ -28,26 +34,26 @@ class AdService extends ChangeNotifier {
       ? (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_ANDROID_BANNER',
-                defaultValue: 'ca-app-pub-3940256099942544/6300978111',
+                defaultValue: 'ca-app-pub-9712392194582442/3166923960',
               )
             : 'ca-app-pub-3940256099942544/6300978111')
       : (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_IOS_BANNER',
-                defaultValue: 'ca-app-pub-3940256099942544/2934735716',
+                defaultValue: 'ca-app-pub-9712392194582442/9445090537',
               )
             : 'ca-app-pub-3940256099942544/2934735716');
   static String get rewardId => Platform.isAndroid
       ? (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_ANDROID_REWARD',
-                defaultValue: 'ca-app-pub-3940256099942544/5224354917',
+                defaultValue: '',
               )
             : 'ca-app-pub-3940256099942544/5224354917')
       : (kReleaseMode
             ? const String.fromEnvironment(
                 'ADMOB_IOS_REWARD',
-                defaultValue: 'ca-app-pub-3940256099942544/1712485313',
+                defaultValue: '',
               )
             : 'ca-app-pub-3940256099942544/1712485313');
 
@@ -135,7 +141,7 @@ class AdService extends ChangeNotifier {
   }
 
   Future<bool> reward() async {
-    if (!ready || _rewardBusy) return false;
+    if (!ready || !rewardConfigured || _rewardBusy) return false;
     _rewardBusy = true;
     final done = Completer<bool>();
     Timer? loadTimeout;
@@ -206,7 +212,12 @@ class _SudokuBannerState extends State<SudokuBanner> {
   int _failures = 0;
 
   void _scheduleRetry() {
-    if (!mounted || !widget.service.ready || _retry != null) return;
+    if (!mounted ||
+        !widget.service.ready ||
+        !AdService.bannerConfigured ||
+        _retry != null) {
+      return;
+    }
     // Bound retries to 1 minute, avoiding a tight loop when offline.
     final delay = (5 * (1 << _failures.clamp(0, 4))).clamp(5, 60);
     _failures++;
@@ -234,7 +245,7 @@ class _SudokuBannerState extends State<SudokuBanner> {
   }
 
   void _update() {
-    if (!widget.service.ready) {
+    if (!widget.service.ready || !AdService.bannerConfigured) {
       _retry?.cancel();
       _retry = null;
       _failures = 0;

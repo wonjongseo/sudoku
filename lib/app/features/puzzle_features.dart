@@ -48,3 +48,45 @@ int dailyStreak(List<Map<String, dynamic>> records, {DateTime? now}) {
   }
   return count;
 }
+
+/// Every daily puzzle uses the calendar day in UTC, never the device timezone.
+DateTime dailyUtcDate(DateTime value) {
+  final utc = value.toUtc();
+  return DateTime.utc(utc.year, utc.month, utc.day);
+}
+
+/// Preserve the original deterministic seed and all released daily puzzles.
+int dailySeed(DateTime value) {
+  final date = dailyUtcDate(value);
+  return date.year * 10000 + date.month * 100 + date.day;
+}
+
+enum DailyStatus { available, playing, failed, completed, future }
+
+/// A win takes precedence over failed retries of the same puzzle.
+Map<String, bool> dailyOutcomes(List<Map<String, dynamic>> records) {
+  final outcomes = <String, bool>{};
+  for (final record in records) {
+    final date = record['dailyDate'];
+    final won = record['won'];
+    if (date is String && won is bool) {
+      outcomes[date] = won || (outcomes[date] ?? false);
+    }
+  }
+  return outcomes;
+}
+
+DailyStatus dailyStatusFor(
+  DateTime date, {
+  required DateTime today,
+  required Map<String, bool> outcomes,
+  String? activeDate,
+}) {
+  final day = dailyUtcDate(date);
+  if (day.isAfter(dailyUtcDate(today))) return DailyStatus.future;
+  final key = utcDay(day);
+  if (outcomes[key] == true) return DailyStatus.completed;
+  if (key == activeDate) return DailyStatus.playing;
+  if (outcomes[key] == false) return DailyStatus.failed;
+  return DailyStatus.available;
+}

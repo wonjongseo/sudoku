@@ -28,7 +28,7 @@ android {
     }
 
     defaultConfig {
-        manifestPlaceholders["adMobAppId"] = providers.gradleProperty("ADMOB_APP_ID").orElse("ca-app-pub-3940256099942544~3347511713").get()
+        manifestPlaceholders["adMobAppId"] = providers.gradleProperty("ADMOB_APP_ID").orElse("ca-app-pub-9712392194582442~3057957803").get()
         // TODO: Specify your own unique Application ID (https://developer.android.com/studio/build/application-id.html).
         applicationId = "com.dailygrid.daily_sudoku"
         // You can update the following values to match your application needs.

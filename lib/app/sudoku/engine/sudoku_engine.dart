@@ -130,6 +130,50 @@ class SudokuEngine {
     return _findStep(board, candidateGrid(board, excluded), advanced: true);
   }
 
+  /// Finds a placement on exactly the requested empty cell. A null result
+  /// means no immediate naked/hidden single was found for that cell.
+  /// Never substitutes a logical move somewhere else on the board.
+  static SudokuHint? findHintForCell(
+    List<int> board,
+    int target, {
+    List<List<int>>? excluded,
+  }) {
+    if (!isValidPartial(board) ||
+        target < 0 ||
+        target >= 81 ||
+        board[target] != 0) {
+      return null;
+    }
+    final options = candidateGrid(board, excluded);
+    for (var i = 0; i < 81; i++) {
+      if (board[i] == 0 && options[i].isEmpty) return null;
+    }
+    final candidates = options[target];
+    if (candidates.length == 1) {
+      return SudokuHint(
+        technique: HintTechnique.nakedSingle,
+        cells: [target],
+        value: candidates.single,
+        explanationKey: 'hintNakedSingle',
+      );
+    }
+    for (var u = 0; u < 27; u++) {
+      final unit = _unitCells(u);
+      if (!unit.contains(target)) continue;
+      for (final digit in candidates) {
+        if (unit.every((i) => i == target || !options[i].contains(digit))) {
+          return SudokuHint(
+            technique: HintTechnique.hiddenSingle,
+            cells: [target],
+            value: digit,
+            explanationKey: 'hintHiddenSingle',
+          );
+        }
+      }
+    }
+    return null;
+  }
+
   static SudokuHint? _findStep(
     List<int> board,
     List<Set<int>> options, {

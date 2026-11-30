@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -13,6 +14,7 @@ import '../services/ads/ad_service.dart';
 import '../services/purchases/support_service.dart';
 import '../services/storage/local_store.dart';
 import '../sudoku/engine/sudoku_engine.dart';
+import 'game_over_view.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
@@ -39,33 +41,47 @@ Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   };
 }
 
+enum _HintScope { selectedCell, wholeBoard }
+
 Locale appLocale(String code) {
   final parts = code.split('_');
   return Locale(parts.first, parts.length > 1 ? parts[1] : null);
 }
 
 class AppShell extends StatefulWidget {
-  const AppShell({required this.onTheme, required this.onLocale, super.key});
+  const AppShell({
+    required this.onTheme,
+    required this.onLocale,
+    this.dailyClock,
+    super.key,
+  });
   final ValueChanged<ThemeMode> onTheme;
   final ValueChanged<String> onLocale;
+  final DateTime Function()? dailyClock;
   @override
   State<AppShell> createState() => _AppShellState();
 }
 
-class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
+class _AppShellState extends State<AppShell>
+    with WidgetsBindingObserver, SingleTickerProviderStateMixin {
   final LocalStore store = Get.find();
   final SupportService supportService = Get.find();
   final AdService ads = Get.find();
   bool _foreground = true;
+  // The difficulty picker is always the initial play screen.
+  bool _showGame = false;
   bool _modal = false;
   bool _hintBusy = false;
   bool _finishing = false;
   bool _pendingFinish = false;
   int _historyLimit = 30;
   DateTime? _calendarMonth;
+  late DateTime _dailyToday;
+  DateTime get _dailyNow => (widget.dailyClock?.call() ?? DateTime.now()).toUtc();
   String? _loadError;
   bool get _isDark => Theme.of(context).brightness == Brightness.dark;
   bool get _canPlay =>
+      _showGame &&
       !paused &&
       !_modal &&
       !_hintBusy &&
@@ -89,11 +105,40 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   ThemeMode selectedTheme = ThemeMode.system;
   Color boardTint = const Color(0xfff5f7f3);
   final Set<int> hintedCells = {};
+  late final AnimationController _mistakeAnimation;
+  Timer? _mistakeNoticeTimer;
+  Timer? _mistakeHapticTimer;
+  GameState? _mistakeFeedbackGame;
+  int? _mistakeFeedbackCell;
+  bool _mistakeNoticeVisible = false;
+
+  bool get _hasMistakeFeedback =>
+      game != null && identical(game, _mistakeFeedbackGame);
+
+  Color get _mistakeBackground => _isDark
+      ? const Color(0xff51262d)
+      : const Color(0xffffdfe3);
+  Color get _mistakeFlash => _isDark
+      ? const Color(0xff803644)
+      : const Color(0xffffaeb9);
+  Color get _mistakeForeground => _isDark
+      ? const Color(0xffffb3bd)
+      : const Color(0xffae192c);
+  Color get _mistakeOutline => _isDark
+      ? const Color(0xffff8998)
+      : const Color(0xffd22740);
+
   List<Map<String, dynamic>> records = [];
   final undo = <Map<String, Object?>>[], redo = <Map<String, Object?>>[];
   @override
   void initState() {
     super.initState();
+    _dailyToday = dailyUtcDate(_dailyNow);
+    _mistakeAnimation = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 420),
+      value: 1,
+    );
     WidgetsBinding.instance.addObserver(this);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
@@ -104,11 +149,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ads.addListener(_adsChanged);
     _restore();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
-      if (mounted && _foreground && tab == 0 && _canPlay) {
+      if (!mounted || !_foreground) return;
+      final dateChanged = _refreshDailyDate();
+      final playing = tab == 0 && _canPlay;
+      if (playing) {
         game!.elapsedSeconds++;
         if (game!.elapsedSeconds % 5 == 0) _save();
-        setState(() {});
       }
+      if (dateChanged || playing) setState(() {});
     });
   }
 
@@ -116,6 +164,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    _mistakeNoticeTimer?.cancel();
+    _mistakeHapticTimer?.cancel();
+    _mistakeAnimation.dispose();
     ads.removeListener(_adsChanged);
     super.dispose();
   }
@@ -134,7 +185,10 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         unawaited(_save());
       }
     }
-    if (_foreground) unawaited(ads.resume());
+    if (_foreground) {
+      if (_refreshDailyDate() && mounted) setState(() {});
+      unawaited(ads.resume());
+    }
   }
 
   Future<void> _restore() async {
@@ -263,12 +317,18 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       undo.clear();
       redo.clear();
       hintedCells.clear();
+      _clearMistakeFeedback();
       paused = false;
       noteMode = false;
       selected = puzzle.indexWhere((v) => v == 0).clamp(0, 80);
       _updateNotes();
       await _save();
-      if (mounted) setState(() => tab = 0);
+      if (mounted) {
+        setState(() {
+          tab = 0;
+          _showGame = true;
+        });
+      }
     } catch (_) {
       if (mounted) Get.snackbar('appTitle'.tr, 'storageError'.tr);
     } finally {
@@ -276,24 +336,112 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  void _daily() async {
-    final now = DateTime.now().toUtc();
-    final date = utcDay(now);
-    if (game?.dailyDate == date && game?.status == 'playing') {
-      setState(() => tab = 0);
+  bool _refreshDailyDate() {
+    final next = dailyUtcDate(_dailyNow);
+    if (next == _dailyToday) return false;
+    // Follow the current month only when the user was viewing it.
+    final previousMonth = DateTime.utc(_dailyToday.year, _dailyToday.month);
+    final nextMonth = DateTime.utc(next.year, next.month);
+    if (_calendarMonth == previousMonth ||
+        (_calendarMonth?.isAfter(nextMonth) ?? false)) {
+      _calendarMonth = null;
+    }
+    _dailyToday = next;
+    return true;
+  }
+
+  String? get _activeDailyDate =>
+      game?.status == 'playing' ? game?.dailyDate : null;
+
+  String _dailyStatusKey(DailyStatus status) => switch (status) {
+    DailyStatus.available => 'dailyAvailable',
+    DailyStatus.playing => 'dailyPlaying',
+    DailyStatus.failed => 'dailyFailed',
+    DailyStatus.completed => 'dailyCompleted',
+    DailyStatus.future => 'dailyFuture',
+  };
+
+  DailyStatus _dayStatus(DateTime date, Map<String, bool> outcomes) =>
+      dailyStatusFor(
+        date,
+        today: _dailyToday,
+        outcomes: outcomes,
+        activeDate: _activeDailyDate,
+      );
+
+  Future<void> _daily() => _openDailyDate(dailyUtcDate(_dailyNow));
+
+  Future<void> _openDailyDate(DateTime requested) async {
+    if (!mounted || generating || _modal || _hintBusy || _finishing) return;
+    if (_refreshDailyDate()) setState(() {});
+    final day = dailyUtcDate(requested);
+    final date = utcDay(day);
+    if (day.isAfter(_dailyToday)) return;
+    final status = _dayStatus(day, dailyOutcomes(records));
+    if (status == DailyStatus.completed) {
+      await _showDailyResult(date);
       return;
     }
-    if (dailyWins(records).contains(date)) {
-      Get.snackbar('daily'.tr, 'todayDone'.tr);
+    if (status == DailyStatus.playing) {
+      _openSavedGame();
       return;
     }
-    if (!await _confirmReplace()) return;
-    if (!mounted) return;
+    // Keep the existing replacement confirmation; never discard another
+    // unfinished puzzle when the user cancels the calendar action.
+    if (!await _confirmReplace() || !mounted) return;
+    if (day.isAfter(dailyUtcDate(_dailyNow))) return;
     await _newGame(
       Difficulty.medium,
-      seed: now.year * 10000 + now.month * 100 + now.day,
+      seed: dailySeed(day),
       dailyDate: date,
     );
+  }
+
+  Future<void> _showDailyResult(String date) async {
+    final matching = records
+        .where((item) => item['dailyDate'] == date)
+        .toList();
+    final wins = matching.where((item) => item['won'] == true).toList();
+    if (wins.isEmpty) return;
+    final result = wins.first;
+    _modal = true;
+    bool? replay;
+    try {
+      replay = await showDialog<bool>(
+        context: context,
+        builder: (dialogContext) => AlertDialog(
+          key: const ValueKey('dailyResultDialog'),
+          scrollable: true,
+          title: Text('${'daily'.tr} · $date'),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('dailyCompleted'.tr),
+              const SizedBox(height: 8),
+              Text('${'time'.tr}: ${_time(result['seconds'] as int)}'),
+              Text('${'mistakes'.tr}: ${result['mistakes']}'),
+              Text('${'hints'.tr}: ${result['hints']}'),
+            ],
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(dialogContext, false),
+              child: Text('close'.tr),
+            ),
+            if (result['frames'] is List)
+              FilledButton(
+                key: const ValueKey('dailyResultReplay'),
+                onPressed: () => Navigator.pop(dialogContext, true),
+                child: Text('replay'.tr),
+              ),
+          ],
+        ),
+      );
+    } finally {
+      _modal = false;
+    }
+    if (replay == true && mounted) await _replay(result);
   }
 
   Future<bool> _confirmReplace() async {
@@ -541,6 +689,32 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  void _openSavedGame() {
+    if (game?.status != 'playing' ||
+        generating ||
+        _modal ||
+        _hintBusy ||
+        _finishing) {
+      return;
+    }
+    setState(() {
+      tab = 0;
+      _showGame = true;
+    });
+  }
+
+  void _returnToDifficulty() {
+    if (generating || _modal || _hintBusy || _finishing || _pendingFinish) {
+      return;
+    }
+    setState(() {
+      tab = 0;
+      _showGame = false;
+    });
+    // Stop the timer without discarding the saved game or its undo history.
+    unawaited(_save());
+  }
+
   Widget _home() {
     if (generating) {
       return Center(
@@ -554,8 +728,19 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         ),
       );
     }
-    if (game == null) return _welcome();
-    if (game!.status == 'over' || game!.status == 'complete') return _result();
+    if (!_showGame || game == null) return _welcome();
+    return PopScope<Object?>(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) _returnToDifficulty();
+      },
+      child: game!.status == 'over' || game!.status == 'complete'
+          ? _result()
+          : _gameView(),
+    );
+  }
+
+  Widget _gameView() {
     return LayoutBuilder(
       builder: (context, bounds) {
         final wide = bounds.maxWidth >= 700;
@@ -595,7 +780,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [_toolbox(), const SizedBox(height: 8), _numberPad()],
         );
-        return Center(
+        final playArea = Center(
           child: SingleChildScrollView(
             padding: EdgeInsets.fromLTRB(
               wide ? 14 : 4,
@@ -631,6 +816,24 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ),
           ),
         );
+        return Stack(
+          fit: StackFit.expand,
+          children: [
+            playArea,
+            if (_hasMistakeFeedback && _mistakeNoticeVisible && !paused)
+              Positioned(
+                top: 6,
+                left: 12,
+                right: 12,
+                child: IgnorePointer(
+                  child: Align(
+                    alignment: Alignment.topCenter,
+                    child: _mistakeNotice(),
+                  ),
+                ),
+              ),
+          ],
+        );
       },
     );
   }
@@ -640,48 +843,76 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     final active = game!;
     final scheme = Theme.of(context).colorScheme;
 
-    Widget metric(IconData icon, String label, String value, {Color? color}) =>
-        Expanded(
-          child: Padding(
-            padding: const EdgeInsets.symmetric(horizontal: 2),
-            child: Semantics(
-              label: '$label: $value',
-              excludeSemantics: true,
-              child: Tooltip(
-                message: '$label: $value',
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    Icon(icon, size: 17, color: color ?? scheme.primary),
-                    const SizedBox(height: 3),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        value,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: color ?? scheme.onSurface,
-                        ),
-                      ),
-                    ),
-                    FittedBox(
-                      fit: BoxFit.scaleDown,
-                      child: Text(
-                        label,
-                        maxLines: 1,
-                        softWrap: false,
-                        style: const TextStyle(fontSize: 11),
-                      ),
-                    ),
-                  ],
+    Widget metric(
+      IconData icon,
+      String label,
+      String value, {
+      Color? color,
+      bool isMistakeCount = false,
+    }) {
+      Widget content(double pulse) => DecoratedBox(
+        key: isMistakeCount ? const ValueKey('mistakeCounter') : null,
+        decoration: BoxDecoration(
+          color: isMistakeCount && active.mistakes > 0
+              ? Color.lerp(_mistakeBackground, _mistakeFlash, pulse)
+              : Colors.transparent,
+          borderRadius: BorderRadius.circular(8),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(icon, size: 17, color: color ?? scheme.primary),
+            const SizedBox(height: 3),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Transform.scale(
+                scale: 1 + pulse * .12,
+                child: Text(
+                  value,
+                  maxLines: 1,
+                  softWrap: false,
+                  style: TextStyle(
+                    fontSize: 15,
+                    fontWeight: FontWeight.w800,
+                    color: color ?? scheme.onSurface,
+                  ),
                 ),
               ),
             ),
+            FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                softWrap: false,
+                style: TextStyle(fontSize: 11, color: color),
+              ),
+            ),
+          ],
+        ),
+      );
+
+      return Expanded(
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 2),
+          child: Semantics(
+            label: '$label: $value',
+            excludeSemantics: true,
+            child: Tooltip(
+              message: '$label: $value',
+              child: isMistakeCount
+                  ? AnimatedBuilder(
+                      animation: _mistakeAnimation,
+                      builder: (_, _) => content(
+                        _hasMistakeFeedback ? 1 - _mistakeAnimation.value : 0,
+                      ),
+                    )
+                  : content(0),
+            ),
           ),
-        );
+        ),
+      );
+    }
 
     return Card(
       child: Padding(
@@ -702,10 +933,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 _time(active.elapsedSeconds),
               ),
             metric(
-              Icons.favorite_border,
+              active.mistakes > 0 ? Icons.heart_broken : Icons.favorite_border,
               'mistakes'.tr,
               '${active.mistakes}/${active.practiceMode == true ? '∞' : '3'}',
-              color: active.mistakes >= 2 ? scheme.error : null,
+              color: active.mistakes > 0 ? _mistakeForeground : null,
+              isMistakeCount: true,
             ),
             metric(
               Icons.lightbulb_outline,
@@ -758,131 +990,395 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
 
   Widget _welcome() {
     final scheme = Theme.of(context).colorScheme;
-    final today = utcDay(DateTime.now());
-    final done = dailyWins(records).contains(today);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(20),
-        child: ConstrainedBox(
-          constraints: const BoxConstraints(maxWidth: 520),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              Row(
-                children: [
-                  Container(
-                    width: 48,
-                    height: 48,
-                    decoration: BoxDecoration(
-                      color: scheme.primaryContainer,
-                      borderRadius: BorderRadius.circular(16),
+    final today = utcDay(_dailyToday);
+    final status = _dayStatus(_dailyToday, dailyOutcomes(records));
+    final done = status == DailyStatus.completed;
+    final dailyLabel = switch (status) {
+      DailyStatus.completed => 'todayDone'.tr,
+      DailyStatus.playing => '${'daily'.tr} · ${'continue'.tr}',
+      DailyStatus.failed => '${'daily'.tr} · ${'retry'.tr}',
+      _ => 'daily'.tr,
+    };
+    final hasGame = game?.status == 'playing';
+    final theme = Theme.of(context);
+
+    // Keep all labels readable within their allocated width in every locale.
+    Widget fitText(String text, TextStyle? style) => FittedBox(
+      fit: BoxFit.scaleDown,
+      alignment: Alignment.centerLeft,
+      child: Text(text, maxLines: 1, style: style),
+    );
+
+    Widget surface({
+      required Color color,
+      required Widget child,
+      required VoidCallback? onTap,
+      Key? key,
+      Color? borderColor,
+    }) => Material(
+      color: color,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(14),
+        side: borderColor == null
+            ? BorderSide.none
+            : BorderSide(color: borderColor),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: key,
+        onTap: onTap,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: child,
+        ),
+      ),
+    );
+
+    Widget header() => Row(
+      children: [
+        Container(
+          width: 38,
+          height: 38,
+          decoration: BoxDecoration(
+            color: scheme.primaryContainer,
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: Icon(Icons.grid_3x3, color: scheme.onPrimaryContainer),
+        ),
+        const SizedBox(width: 10),
+        Expanded(
+          child: fitText(
+            'appTitle'.tr,
+            theme.textTheme.headlineSmall?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+      ],
+    );
+
+    Widget continueGame() => surface(
+      key: const ValueKey('continueGame'),
+      color: scheme.primaryContainer,
+      onTap: _openSavedGame,
+      child: Row(
+        children: [
+          Icon(
+            Icons.play_circle_fill_rounded,
+            color: scheme.onPrimaryContainer,
+            size: 29,
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Flexible(
+                  child: fitText(
+                    'continue'.tr,
+                    theme.textTheme.titleMedium?.copyWith(
+                      color: scheme.onPrimaryContainer,
+                      fontWeight: FontWeight.w800,
                     ),
-                    child: Icon(
-                      Icons.grid_3x3,
+                  ),
+                ),
+                Flexible(
+                  child: fitText(
+                    [
+                      _difficultyLabel(game!.difficulty),
+                      if (showTimer) _time(game!.elapsedSeconds),
+                      if (game!.dailyDate != null) 'daily'.tr,
+                    ].join(' · '),
+                    theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
                     ),
                   ),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      'appTitle'.tr,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(fontWeight: FontWeight.w800),
+                ),
+              ],
+            ),
+          ),
+          Icon(Icons.chevron_right, color: scheme.onPrimaryContainer),
+        ],
+      ),
+    );
+
+    Widget difficultyHeading() => Row(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Expanded(
+          flex: 6,
+          child: fitText(
+            'chooseDifficulty'.tr,
+            theme.textTheme.titleLarge?.copyWith(
+              fontWeight: FontWeight.w800,
+            ),
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          flex: 5,
+          child: Tooltip(
+            message: 'importCode'.tr,
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                key: const ValueKey('homeImportPuzzle'),
+                borderRadius: BorderRadius.circular(10),
+                onTap: _importPuzzle,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 4),
+                  child: Row(
+                    mainAxisAlignment: MainAxisAlignment.end,
+                    children: [
+                      Icon(
+                        Icons.qr_code_scanner,
+                        size: 18,
+                        color: scheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Flexible(
+                        child: fitText(
+                          'importCode'.tr,
+                          theme.textTheme.labelLarge?.copyWith(
+                            color: scheme.primary,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          ),
+        ),
+      ],
+    );
+
+    Widget difficultyIcon(int level) => SizedBox(
+      width: 25,
+      height: 25,
+      child: Column(
+        children: [
+          for (var row = 0; row < 2; row++) ...[
+            if (row > 0) const SizedBox(height: 3),
+            Expanded(
+              child: Row(
+                children: [
+                  for (var col = 0; col < 2; col++) ...[
+                    if (col > 0) const SizedBox(width: 3),
+                    Expanded(
+                      child: DecoratedBox(
+                        decoration: BoxDecoration(
+                          color: scheme.primary.withValues(
+                            alpha: row * 2 + col <= level ? 1 : .2,
+                          ),
+                          borderRadius: BorderRadius.circular(3),
+                        ),
+                        child: const SizedBox.expand(),
+                      ),
+                    ),
+                  ],
+                ],
+              ),
+            ),
+          ],
+        ],
+      ),
+    );
+
+    Widget difficultyCard(Difficulty difficulty) => surface(
+      key: ValueKey('difficulty-${difficulty.name}'),
+      color: Color.alphaBlend(
+        scheme.primary.withValues(alpha: .08 + difficulty.index * .07),
+        scheme.surface,
+      ),
+      onTap: () => _confirmNew(difficulty),
+      child: Row(
+        children: [
+          difficultyIcon(difficulty.index),
+          const SizedBox(width: 8),
+          Expanded(
+            child: fitText(
+              _difficultyLabel(difficulty),
+              theme.textTheme.titleLarge?.copyWith(
+                fontWeight: FontWeight.w800,
+                color: scheme.onSurface,
+              ),
+            ),
+          ),
+          Icon(Icons.chevron_right, size: 18, color: scheme.primary),
+        ],
+      ),
+    );
+
+    Widget difficultyGrid(double gap) => Column(
+      key: const ValueKey('difficultyGrid'),
+      children: [
+        for (var row = 0; row < 2; row++) ...[
+          if (row > 0) SizedBox(height: gap),
+          Expanded(
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                Expanded(child: difficultyCard(Difficulty.values[row * 2])),
+                SizedBox(width: gap),
+                Expanded(
+                  child: difficultyCard(Difficulty.values[row * 2 + 1]),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ],
+    );
+
+    Widget dailyChallenge() => Tooltip(
+      message: '$today · ${'dailyTag'.tr}',
+      child: surface(
+        key: const ValueKey('homeDailyChallenge'),
+        color: scheme.surface,
+        borderColor: scheme.outlineVariant,
+        onTap: _daily,
+        child: Row(
+          children: [
+            Icon(
+              done ? Icons.check_circle : Icons.calendar_today_outlined,
+              size: 21,
+              color: scheme.primary,
+            ),
+            const SizedBox(width: 9),
+            Expanded(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Flexible(
+                    child: fitText(
+                      dailyLabel,
+                      theme.textTheme.titleMedium?.copyWith(
+                        fontWeight: FontWeight.w700,
+                      ),
+                    ),
+                  ),
+                  Flexible(
+                    child: fitText(
+                      '$today · UTC',
+                      theme.textTheme.labelSmall?.copyWith(
+                        color: scheme.onSurfaceVariant,
+                      ),
                     ),
                   ),
                 ],
               ),
-              const SizedBox(height: 24),
-              Container(
-                padding: const EdgeInsets.all(20),
-                decoration: BoxDecoration(
-                  gradient: LinearGradient(
-                    colors: [scheme.primaryContainer, scheme.tertiaryContainer],
-                  ),
-                  borderRadius: BorderRadius.circular(24),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        Icon(
-                          done ? Icons.check_circle : Icons.calendar_today,
-                          color: scheme.onPrimaryContainer,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Text(
-                            today,
-                            style: TextStyle(
-                              color: scheme.onPrimaryContainer,
-                              fontWeight: FontWeight.w700,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 12),
-                    Text(
-                      (done ? 'todayDone' : 'today').tr,
-                      style: Theme.of(context).textTheme.headlineSmall
-                          ?.copyWith(
-                            fontWeight: FontWeight.w800,
-                            color: scheme.onPrimaryContainer,
-                          ),
-                    ),
-                    const SizedBox(height: 6),
-                    Text(
-                      'dailyTag'.tr,
-                      style: TextStyle(color: scheme.onPrimaryContainer),
-                    ),
-                    const SizedBox(height: 16),
-                    FilledButton.icon(
-                      onPressed: done ? null : _daily,
-                      icon: Icon(done ? Icons.check_circle : Icons.play_arrow),
-                      label: Text((done ? 'todayDone' : 'daily').tr),
-                    ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: 24),
-              Text(
-                'newGame'.tr,
-                style: Theme.of(
-                  context,
-                ).textTheme.titleLarge?.copyWith(fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 8),
-              for (final d in Difficulty.values)
-                Card(
-                  child: ListTile(
-                    leading: Icon(
-                      [
-                        Icons.signal_cellular_alt_1_bar,
-                        Icons.signal_cellular_alt_2_bar,
-                        Icons.signal_cellular_alt,
-                        Icons.bolt,
-                      ][d.index],
-                      color: scheme.primary,
-                    ),
-                    title: Text(
-                      _difficultyLabel(d),
-                      style: const TextStyle(fontWeight: FontWeight.w700),
-                    ),
-                    trailing: const Icon(Icons.chevron_right),
-                    onTap: () => _newGame(d),
-                  ),
-                ),
-              const SizedBox(height: 12),
-              OutlinedButton.icon(
-                onPressed: _importPuzzle,
-                icon: const Icon(Icons.qr_code_scanner),
-                label: Text('importCode'.tr),
-              ),
-            ],
-          ),
+            ),
+            Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
+          ],
         ),
       ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, bounds) {
+        // Constraints here already exclude the SafeArea, actual banner and
+        // navigation bar. Fit the home content to the remaining height.
+        final landscape = bounds.maxWidth >= 600 && bounds.maxHeight < 440;
+        final compact = bounds.maxHeight < 440;
+        final gap = compact ? 6.0 : 10.0;
+        final headerHeight = compact ? 40.0 : 48.0;
+        final continueHeight = compact ? 56.0 : 70.0;
+        final dailyHeight = compact ? 48.0 : 56.0;
+        const headingHeight = 44.0;
+        const minCardHeight = 48.0;
+        final padding = EdgeInsets.symmetric(
+          horizontal: bounds.maxWidth < 360 ? 12 : 18,
+          vertical: compact ? 6 : 14,
+        );
+        final available = (bounds.maxHeight - padding.vertical).clamp(
+          0.0,
+          double.infinity,
+        );
+        final sideHeight =
+            headerHeight + dailyHeight + gap +
+            (hasGame ? continueHeight + gap : 0.0);
+        final gridMinHeight = minCardHeight * 2 + gap;
+        final minimum = landscape
+            ? (sideHeight > headingHeight + gap + gridMinHeight
+                ? sideHeight
+                : headingHeight + gap + gridMinHeight)
+            : sideHeight + headingHeight + gridMinHeight + gap * 3;
+        final preferred = landscape ? 270.0 : (hasGame ? 480.0 : 410.0);
+        final height = available.clamp(minimum, preferred).toDouble();
+
+        Widget controls() => Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: headerHeight, child: header()),
+            if (hasGame) ...[
+              SizedBox(height: gap),
+              SizedBox(height: continueHeight, child: continueGame()),
+            ],
+            SizedBox(height: gap),
+            SizedBox(height: dailyHeight, child: dailyChallenge()),
+          ],
+        );
+
+        Widget picker() => Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            SizedBox(height: headingHeight, child: difficultyHeading()),
+            SizedBox(height: gap),
+            Expanded(child: difficultyGrid(gap)),
+          ],
+        );
+
+        final content = Center(
+          child: Padding(
+            padding: padding,
+            child: ConstrainedBox(
+              key: const ValueKey('difficultyHome'),
+              constraints: BoxConstraints(maxWidth: landscape ? 900 : 520),
+              child: SizedBox(
+                height: height,
+                child: landscape
+                    ? Row(
+                        children: [
+                          Expanded(flex: 4, child: controls()),
+                          const SizedBox(width: 20),
+                          Expanded(flex: 5, child: picker()),
+                        ],
+                      )
+                    : Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          SizedBox(height: headerHeight, child: header()),
+                          if (hasGame) ...[
+                            SizedBox(height: gap),
+                            SizedBox(
+                              height: continueHeight,
+                              child: continueGame(),
+                            ),
+                          ],
+                          SizedBox(height: gap),
+                          Expanded(child: picker()),
+                          SizedBox(height: gap),
+                          SizedBox(height: dailyHeight, child: dailyChallenge()),
+                        ],
+                      ),
+              ),
+            ),
+          ),
+        );
+
+        // Only if an unusually short split-screen leaves less room than
+        // minimum touch targets, allow an accessibility fallback.
+        if (available < minimum) {
+          return SingleChildScrollView(child: content);
+        }
+        return content;
+      },
     );
   }
 
@@ -890,12 +1386,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     padding: const EdgeInsets.fromLTRB(12, 8, 12, 3),
     child: Row(
       children: [
-        Padding(
-          padding: const EdgeInsets.all(8),
-          child: Icon(
-            Icons.grid_3x3,
-            color: Theme.of(context).colorScheme.primary,
-          ),
+        IconButton(
+          key: const ValueKey('backToDifficulty'),
+          onPressed: _returnToDifficulty,
+          icon: const Icon(Icons.arrow_back_rounded),
+          tooltip: 'backToDifficulty'.tr,
         ),
         Expanded(
           child: Column(
@@ -954,6 +1449,84 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     );
   }
 
+  void _startMistakeFeedback(int index) {
+    _mistakeNoticeTimer?.cancel();
+    _mistakeHapticTimer?.cancel();
+    final active = game!;
+    _mistakeFeedbackGame = active;
+    _mistakeFeedbackCell = index;
+    _mistakeNoticeVisible = true;
+    if (MediaQuery.of(context).disableAnimations) {
+      _mistakeAnimation.value = 1;
+    } else {
+      _mistakeAnimation.forward(from: 0);
+    }
+    // Error-specific double heavy impact, still respecting the preference.
+    _haptic(HapticFeedback.heavyImpact);
+    if (hapticsEnabled) {
+      _mistakeHapticTimer = Timer(const Duration(milliseconds: 90), () {
+        if (mounted && _foreground && identical(game, active)) {
+          _haptic(HapticFeedback.heavyImpact);
+        }
+      });
+    }
+    _mistakeNoticeTimer = Timer(const Duration(milliseconds: 1500), () {
+      if (!mounted) return;
+      setState(() => _mistakeNoticeVisible = false);
+    });
+  }
+
+  void _clearMistakeFeedback() {
+    _mistakeNoticeTimer?.cancel();
+    _mistakeNoticeTimer = null;
+    _mistakeHapticTimer?.cancel();
+    _mistakeHapticTimer = null;
+    _mistakeFeedbackGame = null;
+    _mistakeFeedbackCell = null;
+    _mistakeNoticeVisible = false;
+    _mistakeAnimation.value = 1;
+  }
+
+  Widget _mistakeNotice() {
+    final active = game!;
+    final message = active.practiceMode == true
+        ? 'mistakePracticeNotice'.tr
+        : 'mistakeChancesNotice'.trParams({
+            'count': (3 - active.mistakes).clamp(0, 3).toString(),
+          });
+    return Semantics(
+      liveRegion: true,
+      child: Material(
+        key: const ValueKey('mistakeNotice'),
+        color: _mistakeBackground,
+        elevation: 3,
+        shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(14),
+          side: BorderSide(color: _mistakeOutline),
+        ),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Icon(Icons.error_outline, size: 20, color: _mistakeForeground),
+              const SizedBox(width: 7),
+              Flexible(
+                child: Text(
+                  message,
+                  style: TextStyle(
+                    color: _mistakeForeground,
+                    fontWeight: FontWeight.w800,
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
   Color get _selectionOutline => colorFriendly
       ? (_isDark ? const Color(0xffa9d9ff) : const Color(0xff174e91))
       : (_isDark ? const Color(0xffa4f4d0) : const Color(0xff086044));
@@ -991,7 +1564,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             row ~/ 3 == selected ~/ 9 ~/ 3 && col ~/ 3 == selected % 9 ~/ 3;
         final same = highlight && value != 0 && value == selectedValue;
         final invalid = value != 0 && value != game!.solution[i];
-        final bg = hintedCells.contains(i)
+        final bg = invalid
+            ? _mistakeBackground
+            : hintedCells.contains(i)
             ? (_isDark ? const Color(0xff65501c) : const Color(0xffffedb5))
             : i == selected
             ? colorFriendly
@@ -1013,6 +1588,107 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
             ? (_isDark ? const Color(0xff202630) : const Color(0xffe9eef4))
             : Colors.transparent;
         final notes = game!.notes[i];
+        Widget cell(double progress) => Container(
+          key: ValueKey('sudokuCell-$i'),
+          // Paint a full outline over the unchanged board grid. A
+          // foreground decoration does not shift text or notes on selection.
+          foregroundDecoration: invalid || i == selected
+              ? BoxDecoration(
+                  border: Border.all(
+                    color: invalid ? _mistakeOutline : _selectionOutline,
+                    width: invalid ? (i == selected ? 3.0 : 1.8) : 2.5,
+                  ),
+                )
+              : null,
+          decoration: BoxDecoration(
+            color: invalid
+                ? Color.lerp(bg, _mistakeFlash, 1 - progress)
+                : bg,
+            border: Border(
+              right: BorderSide(
+                color: _isDark
+                    ? (col == 2 || col == 5
+                          ? const Color(0xff8b98a8)
+                          : const Color(0xff343b46))
+                    : (col == 2 || col == 5
+                          ? const Color(0xff697788)
+                          : const Color(0xffcbd2da)),
+                width: col == 2 || col == 5 ? 1.6 : .7,
+              ),
+              bottom: BorderSide(
+                color: _isDark
+                    ? (row == 2 || row == 5
+                          ? const Color(0xff8b98a8)
+                          : const Color(0xff343b46))
+                    : (row == 2 || row == 5
+                          ? const Color(0xff697788)
+                          : const Color(0xffcbd2da)),
+                width: row == 2 || row == 5 ? 1.6 : .7,
+              ),
+            ),
+          ),
+          child: Stack(
+            fit: StackFit.expand,
+            children: [
+              Center(
+                child: value == 0
+                    ? _notesGrid(notes, side)
+                    : Transform.translate(
+                        // Shake the number, not the grid, so cells do not
+                        // move their hit targets or cover adjacent cells.
+                        offset: Offset(
+                          invalid
+                              ? math.sin(progress * math.pi * 6) *
+                                  (1 - progress) * 4
+                              : 0,
+                          0,
+                        ),
+                        child: FittedBox(
+                          fit: BoxFit.scaleDown,
+                          child: Text(
+                            '$value',
+                            style: TextStyle(
+                              fontSize: ((side - 4) / 9 * .61)
+                                  .clamp(16.0, 32.0),
+                              fontWeight: invalid || game!.puzzle[i] != 0
+                                  ? FontWeight.w800
+                                  : FontWeight.w600,
+                              color: invalid
+                                  ? _mistakeForeground
+                                  : game!.puzzle[i] != 0
+                                  ? (_isDark
+                                        ? const Color(0xfff3f5f8)
+                                        : const Color(0xff26303d))
+                                  : (_isDark
+                                        ? const Color(0xff8bdcad)
+                                        : const Color(0xff236448)),
+                              decoration: invalid
+                                  ? TextDecoration.underline
+                                  : null,
+                              decorationColor: invalid
+                                  ? _mistakeForeground
+                                  : null,
+                            ),
+                          ),
+                        ),
+                      ),
+              ),
+              if (invalid)
+                Positioned(
+                  right: 2,
+                  top: 2,
+                  child: ExcludeSemantics(
+                    child: Icon(
+                      Icons.close_rounded,
+                      key: ValueKey('wrongCellMark-$i'),
+                      size: (side / 9 * .22).clamp(7.0, 11.0),
+                      color: _mistakeForeground,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+        );
         return Semantics(
           label:
               '${'cell'.tr} ${row + 1}, ${col + 1}: ${value == 0 ? 'empty'.tr : value} ${game!.puzzle[i] != 0
@@ -1033,71 +1709,14 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               });
               unawaited(_save());
             },
-            child: Container(
-              key: ValueKey('sudokuCell-$i'),
-              // Paint a full outline over the unchanged board grid. A
-              // foreground decoration does not shift text or notes on selection.
-              foregroundDecoration: i == selected
-                  ? BoxDecoration(
-                      border: Border.all(color: _selectionOutline, width: 2.5),
-                    )
-                  : null,
-              decoration: BoxDecoration(
-                color: bg,
-                border: Border(
-                  right: BorderSide(
-                    color: _isDark
-                        ? (col == 2 || col == 5
-                              ? const Color(0xff8b98a8)
-                              : const Color(0xff343b46))
-                        : (col == 2 || col == 5
-                              ? const Color(0xff697788)
-                              : const Color(0xffcbd2da)),
-                    width: col == 2 || col == 5 ? 1.6 : .7,
-                  ),
-                  bottom: BorderSide(
-                    color: _isDark
-                        ? (row == 2 || row == 5
-                              ? const Color(0xff8b98a8)
-                              : const Color(0xff343b46))
-                        : (row == 2 || row == 5
-                              ? const Color(0xff697788)
-                              : const Color(0xffcbd2da)),
-                    width: row == 2 || row == 5 ? 1.6 : .7,
-                  ),
-                ),
-              ),
-              child: Center(
-                child: value == 0
-                    ? _notesGrid(notes, side)
-                    : FittedBox(
-                        fit: BoxFit.scaleDown,
-                        child: Text(
-                          '$value',
-                          style: TextStyle(
-                            fontSize: ((side - 4) / 9 * .61).clamp(16.0, 32.0),
-                            fontWeight: game!.puzzle[i] != 0
-                                ? FontWeight.w800
-                                : FontWeight.w600,
-                            color: invalid
-                                ? (_isDark
-                                      ? const Color(0xffff7777)
-                                      : const Color(0xffbd2635))
-                                : game!.puzzle[i] != 0
-                                ? (_isDark
-                                      ? const Color(0xfff3f5f8)
-                                      : const Color(0xff26303d))
-                                : (_isDark
-                                      ? const Color(0xff8bdcad)
-                                      : const Color(0xff236448)),
-                            decoration: invalid
-                                ? TextDecoration.underline
-                                : null,
-                          ),
-                        ),
-                      ),
-              ),
-            ),
+            child: invalid &&
+                    _hasMistakeFeedback &&
+                    _mistakeFeedbackCell == i
+                ? AnimatedBuilder(
+                    animation: _mistakeAnimation,
+                    builder: (_, _) => cell(_mistakeAnimation.value),
+                  )
+                : cell(1),
           ),
         );
       },
@@ -1320,8 +1939,11 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       game!.board[selected] = number;
       if (number != game!.solution[selected]) {
         game!.recordMistake();
-        _haptic(HapticFeedback.heavyImpact);
+        _startMistakeFeedback(selected);
       } else {
+        if (_hasMistakeFeedback && _mistakeFeedbackCell == selected) {
+          _clearMistakeFeedback();
+        }
         _haptic(HapticFeedback.mediumImpact);
       }
       _updateNotes(reset: replacing || number != game!.solution[selected]);
@@ -1357,6 +1979,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     selected = game!.selected;
     noteMode = game!.noteMode;
     hintedCells.clear();
+    _clearMistakeFeedback();
   }
 
   Future<void> _erase() async {
@@ -1369,6 +1992,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     });
     game!.board[selected] = 0;
     game!.notes[selected].clear();
+    if (_hasMistakeFeedback && _mistakeFeedbackCell == selected) {
+      _clearMistakeFeedback();
+    }
     _updateNotes(reset: true);
     if (mounted) setState(() {});
     await _save();
@@ -1411,6 +2037,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
   Future<void> _hint() async {
     if (!_canPlay) return;
     final active = game!;
+    // Freeze the user's selected cell before any dialog/ad awaits.
+    final target = selected;
     setState(() => _hintBusy = true);
     try {
       if (List.generate(81, (i) => i).any(
@@ -1419,12 +2047,27 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         Get.snackbar('hint'.tr, 'fixMistakes'.tr);
         return;
       }
-      final hint = SudokuEngine.findHint(
+      if (target < 0 ||
+          target >= 81 ||
+          active.puzzle[target] != 0 ||
+          active.board[target] != 0) {
+        Get.snackbar('hint'.tr, 'selectEmptyCell'.tr);
+        return;
+      }
+      final candidate = SudokuEngine.findHintForCell(
+        active.board,
+        target,
+        excluded: active.excluded,
+      );
+      // If direct logic cannot explain the selected digit, reveal only
+      // that digit from the already verified unique solution.
+      final cellHint = candidate?.value == active.solution[target]
+          ? candidate
+          : null;
+      final logicalHint = SudokuEngine.findHint(
         active.board,
         excluded: active.excluded,
       );
-      final revealIndex = active.board.indexWhere((n) => n == 0);
-      if (hint == null && revealIndex == -1) return;
       if (!active.canRevealHint) {
         final watch = await Get.dialog<bool>(
           AlertDialog(
@@ -1454,24 +2097,49 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
       if (!mounted || !identical(game, active)) return;
       // Ask before exposing any answer; cancelled confirmation costs nothing.
-      final reveal = await Get.dialog<bool>(
+      final scope = await Get.dialog<_HintScope>(
         AlertDialog(
-          title: Text('hint'.tr),
-          content: Text('hintConfirm'.tr),
+          title: Text('selectedCellHint'.tr),
+          scrollable: true,
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                'R${target ~/ 9 + 1}C${target % 9 + 1}',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+              const SizedBox(height: 8),
+              Text('hintConfirm'.tr),
+              if (logicalHint != null) ...[
+                const SizedBox(height: 12),
+                Text('logicalHintOtherCell'.tr),
+              ],
+            ],
+          ),
           actions: [
             TextButton(
-              onPressed: () => Get.back(result: false),
+              onPressed: () => Get.back<_HintScope>(),
               child: Text('cancel'.tr),
             ),
+            if (logicalHint != null)
+              TextButton(
+                onPressed: () => Get.back(result: _HintScope.wholeBoard),
+                child: Text('logicalHint'.tr),
+              ),
             FilledButton(
-              onPressed: () => Get.back(result: true),
-              child: Text('hint'.tr),
+              key: const ValueKey('revealSelectedCellHint'),
+              onPressed: () => Get.back(result: _HintScope.selectedCell),
+              child: Text('selectedCellHint'.tr),
             ),
           ],
         ),
       );
-      if (reveal != true || !mounted || !identical(game, active)) return;
-      if (!active.consumeHint()) return;
+      if (scope == null || !mounted || !identical(game, active)) return;
+      final useLogicalHint = scope == _HintScope.wholeBoard;
+      if (useLogicalHint && logicalHint == null) return;
+      final hint = useLogicalHint ? logicalHint : cellHint;
+      if (active.board[target] != 0 || !active.consumeHint()) return;
       // Persist before the clue is revealed, so cancel/relaunch cannot refund it.
       active.selected = selected;
       active.noteMode = noteMode;
@@ -1484,8 +2152,8 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
       }
       if (!mounted || !identical(game, active)) return;
       setState(() {});
-      final cells = hint?.cells ?? [revealIndex];
-      final value = hint?.value ?? active.solution[revealIndex];
+      final cells = hint?.cells ?? [target];
+      final value = hint?.value ?? active.solution[target];
       final eliminations = hint?.eliminations ?? const <int, Set<int>>{};
       final placement = eliminations.isEmpty;
       final description = placement
@@ -1498,10 +2166,12 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 .join('\n');
       final accepted = await Get.dialog<bool>(
         AlertDialog(
-          title: Text('hint'.tr),
+          title: Text(
+            (useLogicalHint ? 'logicalHint' : 'selectedCellHint').tr,
+          ),
           content: SingleChildScrollView(
             child: Text(
-              '${(hint?.explanationKey ?? 'hintReveal').tr}\n${'hintCells'.tr}: ${cells.map((i) => 'R${i ~/ 9 + 1}C${i % 9 + 1}').join(', ')}\n$description',
+              '${(hint?.explanationKey ?? 'selectedCellReveal').tr}\n${'hintCells'.tr}: ${cells.map((i) => 'R${i ~/ 9 + 1}C${i % 9 + 1}').join(', ')}\n$description',
             ),
           ),
           actions: [
@@ -1526,7 +2196,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
         'at': DateTime.now().toUtc().toIso8601String(),
       });
       if (placement) {
-        selected = cells.first;
+        // Default scope is strictly tied to the frozen target; only the
+        // explicitly requested whole-board hint may change selection.
+        selected = useLogicalHint ? cells.first : target;
         active.board[selected] = value;
         hintedCells
           ..clear()
@@ -1612,7 +2284,29 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     }
   }
 
-  Widget _result() => Center(
+  Widget _result() {
+    if (game!.status == 'over') {
+      return GameOverView(
+        key: ObjectKey(game!),
+        difficulty: _difficultyLabel(game!.difficulty),
+        elapsed: _time(game!.elapsedSeconds),
+        mistakes: game!.mistakes,
+        hints: game!.hints,
+        saving: _finishing,
+        onTryAgain: _finishing || _pendingFinish ? null : _returnToDifficulty,
+        onShare: _shareResult,
+        onReplay: _finishing ? null : () => _replay(),
+        onPuzzleCode: _finishing ? null : _showCode,
+        onRecords: () => setState(() => tab = 1),
+        onRetrySave: _pendingFinish && !_finishing
+            ? () => _finish(false)
+            : null,
+      );
+    }
+    return _completedResult();
+  }
+
+  Widget _completedResult() => Center(
     child: SingleChildScrollView(
       child: Padding(
         padding: const EdgeInsets.all(25),
@@ -1620,15 +2314,13 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
           mainAxisSize: MainAxisSize.min,
           children: [
             Icon(
-              game!.status == 'complete'
-                  ? Icons.emoji_events
-                  : Icons.sentiment_dissatisfied,
+              Icons.emoji_events,
               size: 70,
               color: Theme.of(context).colorScheme.primary,
             ),
             const SizedBox(height: 12),
             Text(
-              game!.status == 'complete' ? 'completed'.tr : 'gameOver'.tr,
+              'completed'.tr,
               style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
             ),
             Text(
@@ -1663,7 +2355,9 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 label: Text('retry'.tr),
               ),
             FilledButton.tonal(
-              onPressed: _finishing ? null : () => _newGame(game!.difficulty),
+              onPressed: _finishing || _pendingFinish
+                  ? null
+                  : _returnToDifficulty,
               child: Text('newGame'.tr),
             ),
             TextButton(
@@ -1741,7 +2435,7 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               items.isEmpty ? '—' : '${(wins * 100 / items.length).round()}%',
               'winRate'.tr,
             ),
-            _stat('${dailyStreak(items)}', 'streak'.tr),
+            _stat('${dailyStreak(items, now: _dailyToday)}', 'streak'.tr),
           ],
         ),
         const SizedBox(height: 12),
@@ -1863,14 +2557,40 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
     ),
   );
   Widget _calendar(List<Map<String, dynamic>> items) {
-    final current = DateTime.now().toUtc();
-    final now = _calendarMonth ?? DateTime.utc(current.year, current.month);
+    final current = _dailyToday;
+    final currentMonth = DateTime.utc(current.year, current.month);
+    final now = _calendarMonth ?? currentMonth;
     final days = DateTime.utc(now.year, now.month + 1, 0).day;
     final offset = DateTime.utc(now.year, now.month, 1).weekday - 1;
-    final completed = dailyWins(items);
+    final outcomes = dailyOutcomes(items);
+    final scheme = Theme.of(context).colorScheme;
+    final weekdays = MaterialLocalizations.of(context).narrowWeekdays;
+    final busy = generating || _finishing || _hintBusy || _modal;
+
+    IconData? statusIcon(DailyStatus status) => switch (status) {
+      DailyStatus.completed => Icons.check,
+      DailyStatus.failed => Icons.close,
+      DailyStatus.playing => Icons.play_arrow,
+      _ => null,
+    };
+    Color statusBackground(DailyStatus status) => switch (status) {
+      DailyStatus.completed => scheme.primaryContainer,
+      DailyStatus.failed => scheme.errorContainer,
+      DailyStatus.playing => scheme.secondaryContainer,
+      _ => Colors.transparent,
+    };
+    Color statusForeground(DailyStatus status) => switch (status) {
+      DailyStatus.completed => scheme.onPrimaryContainer,
+      DailyStatus.failed => scheme.onErrorContainer,
+      DailyStatus.playing => scheme.onSecondaryContainer,
+      DailyStatus.future => scheme.onSurfaceVariant.withValues(alpha: .45),
+      _ => scheme.onSurface,
+    };
+
     return Card(
+      key: const ValueKey('dailyCalendar'),
       child: Padding(
-        padding: const EdgeInsets.all(12),
+        padding: const EdgeInsets.all(10),
         child: Column(
           children: [
             Row(
@@ -1879,31 +2599,49 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
                 IconButton(
                   tooltip: 'previousMonth'.tr,
                   onPressed: () => setState(
-                    () =>
-                        _calendarMonth = DateTime.utc(now.year, now.month - 1),
+                    () => _calendarMonth = DateTime.utc(now.year, now.month - 1),
                   ),
                   icon: const Icon(Icons.chevron_left),
                 ),
                 Flexible(
                   child: Text(
                     '${now.year}-${now.month.toString().padLeft(2, '0')}',
+                    textAlign: TextAlign.center,
+                    style: const TextStyle(fontWeight: FontWeight.w800),
                   ),
                 ),
                 IconButton(
                   tooltip: 'nextMonth'.tr,
-                  onPressed:
-                      now.year == current.year && now.month == current.month
+                  onPressed: !now.isBefore(currentMonth)
                       ? null
                       : () => setState(
                           () => _calendarMonth = DateTime.utc(
-                            now.year,
-                            now.month + 1,
+                            now.year, now.month + 1,
                           ),
                         ),
                   icon: const Icon(Icons.chevron_right),
                 ),
               ],
             ),
+            Text(
+              'dailyCalendarHelp'.tr,
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
+            const SizedBox(height: 8),
+            Row(
+              children: [
+                for (var i = 0; i < 7; i++)
+                  Expanded(
+                    child: Text(
+                      weekdays[(i + 1) % 7],
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.labelSmall,
+                    ),
+                  ),
+              ],
+            ),
+            const SizedBox(height: 4),
             GridView.count(
               shrinkWrap: true,
               physics: const NeverScrollableScrollPhysics(),
@@ -1911,28 +2649,95 @@ class _AppShellState extends State<AppShell> with WidgetsBindingObserver {
               children: List.generate(days + offset, (i) {
                 if (i < offset) return const SizedBox.shrink();
                 final day = i - offset + 1;
-                final done = completed.contains(
-                  utcDay(DateTime.utc(now.year, now.month, day)),
-                );
-                return Center(
-                  child: CircleAvatar(
-                    radius: 15,
-                    backgroundColor: done
-                        ? Theme.of(context).colorScheme.primaryContainer
-                        : Colors.transparent,
-                    child: Text(
-                      '$day',
-                      style: TextStyle(
-                        fontSize: 11,
-                        color: done
-                            ? Theme.of(context).colorScheme.primary
-                            : null,
-                        fontWeight: done ? FontWeight.bold : null,
+                final date = DateTime.utc(now.year, now.month, day);
+                final key = utcDay(date);
+                final status = _dayStatus(date, outcomes);
+                final enabled = status != DailyStatus.future && !busy;
+                final today = date == current;
+                final glyph = statusIcon(status);
+                final label = '$key · ${_dailyStatusKey(status).tr}';
+                return Padding(
+                  padding: const EdgeInsets.all(2),
+                  child: Semantics(
+                    label: label,
+                    button: enabled,
+                    enabled: enabled,
+                    excludeSemantics: true,
+                    onTap: enabled ? () => _openDailyDate(date) : null,
+                    child: Material(
+                      color: statusBackground(status),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(9),
+                        side: today
+                            ? BorderSide(color: scheme.primary, width: 1.7)
+                            : BorderSide.none,
+                      ),
+                      clipBehavior: Clip.antiAlias,
+                      child: InkWell(
+                        key: ValueKey('daily-day-$key'),
+                        onTap: enabled ? () => _openDailyDate(date) : null,
+                        child: Center(
+                          child: FittedBox(
+                            fit: BoxFit.scaleDown,
+                            child: Column(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  '$day',
+                                  style: TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: today || glyph != null
+                                        ? FontWeight.w800
+                                        : FontWeight.w500,
+                                    color: statusForeground(status),
+                                  ),
+                                ),
+                                if (glyph != null)
+                                  Icon(
+                                    glyph,
+                                    size: 12,
+                                    color: statusForeground(status),
+                                  ),
+                              ],
+                            ),
+                          ),
+                        ),
                       ),
                     ),
                   ),
                 );
               }),
+            ),
+            const SizedBox(height: 8),
+            Wrap(
+              alignment: WrapAlignment.center,
+              spacing: 12,
+              runSpacing: 6,
+              children: [
+                for (final status in [
+                  DailyStatus.completed,
+                  DailyStatus.failed,
+                  DailyStatus.playing,
+                  DailyStatus.available,
+                ])
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        statusIcon(status) ?? Icons.circle_outlined,
+                        size: 14,
+                        color: status == DailyStatus.failed
+                            ? scheme.error
+                            : scheme.primary,
+                      ),
+                      const SizedBox(width: 4),
+                      Text(
+                        _dailyStatusKey(status).tr,
+                        style: Theme.of(context).textTheme.bodySmall,
+                      ),
+                    ],
+                  ),
+              ],
             ),
           ],
         ),

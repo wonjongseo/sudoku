@@ -36,10 +36,26 @@ def main():
     platform = args.platform.upper()
     for kind in ["BANNER", "REWARD"]:
         key = f"ADMOB_{platform}_{kind}"
-        if not valid_ad_id(units.get(key), "/"):
+        value = units.get(key)
+        # Banner-only releases are supported on either mobile platform.
+        if kind == "REWARD" and value in (None, ""):
+            continue
+        if not valid_ad_id(value, "/"):
             errors.append(f"{key}: 실제 광고 단위 ID 필요")
     if args.platform == "android":
-        app_id = os.environ.get("ORG_GRADLE_PROJECT_ADMOB_APP_ID", "")
+        # Honor the build override; otherwise read the release App ID
+        # from Gradle so this checker and the built manifest agree.
+        app_id = os.environ.get("ORG_GRADLE_PROJECT_ADMOB_APP_ID")
+        if app_id is None:
+            try:
+                gradle = (ROOT / "android/app/build.gradle.kts").read_text(encoding="utf-8")
+                match = re.search(
+                    r'providers\.gradleProperty\("ADMOB_APP_ID"\)\.orElse\("([^"]+)"\)',
+                    gradle,
+                )
+                app_id = match.group(1) if match else ""
+            except OSError:
+                app_id = ""
         props_path = ROOT / "android/key.properties"
         try:
             props = dict(
@@ -54,13 +70,17 @@ def main():
         except (OSError, ValueError):
             errors.append("android/key.properties 필요")
     else:
-        path = ROOT / "ios/Flutter/AdsRelease.local.xcconfig"
-        try:
-            match = re.search(r"^\s*ADMOB_APP_ID\s*=\s*(\S+)\s*$",
-                              path.read_text(), re.MULTILINE)
-            app_id = match.group(1) if match else ""
-        except OSError:
-            app_id = ""
+        app_id = ""
+        # Same precedence as Release.xcconfig: tracked default, local override.
+        for config in ["Release.xcconfig", "AdsRelease.local.xcconfig"]:
+            path = ROOT / "ios/Flutter" / config
+            try:
+                matches = re.findall(r"^[ \t]*ADMOB_APP_ID[ \t]*=[ \t]*([^\s/]*)(?:[ \t]*//[^\r\n]*)?[ \t]*$",
+                                     path.read_text(), re.MULTILINE)
+                if matches:
+                    app_id = matches[-1]
+            except OSError:
+                pass
     if not valid_ad_id(app_id, "~"):
         errors.append(f"{platform}: 실제 AdMob 앱 ID 필요")
     url = urlparse(args.privacy_url)
