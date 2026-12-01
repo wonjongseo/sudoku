@@ -14,6 +14,7 @@ import '../services/ads/ad_service.dart';
 import '../services/purchases/support_service.dart';
 import '../services/storage/local_store.dart';
 import '../sudoku/engine/sudoku_engine.dart';
+import 'ad_test_panel.dart';
 import 'game_over_view.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
@@ -2923,6 +2924,8 @@ class _AppShellState extends State<AppShell>
           ),
         ),
       ),
+      if (AdService.testMode && AdService.supported)
+        AdTestPanel(service: ads),
       if (ads.privacyRequired)
         ListTile(
           title: Text('privacy'.tr),

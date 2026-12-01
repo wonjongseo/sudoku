@@ -14,14 +14,20 @@ class AdService extends ChangeNotifier {
   DateTime? _lastConsentAttempt;
 
   // Initialize when at least one ad format is available.
-  // Never request sample ad units in a release build.
+  // Only explicit test builds may request sample ad units in release.
+  static const bool forceTestAds = bool.fromEnvironment(
+    'ADMOB_TEST_MODE',
+    defaultValue: false,
+  );
+  static const bool testMode = !kReleaseMode || forceTestAds;
+
   static bool get configured => bannerConfigured || rewardConfigured;
 
   static bool get bannerConfigured =>
-      supported && isUnitUsable(bannerId, release: kReleaseMode);
+      supported && isUnitUsable(bannerId, release: !testMode);
 
   static bool get rewardConfigured =>
-      supported && isUnitUsable(rewardId, release: kReleaseMode);
+      supported && isUnitUsable(rewardId, release: !testMode);
 
   @visibleForTesting
   static bool isUnitUsable(String id, {required bool release}) =>
@@ -31,26 +37,26 @@ class AdService extends ChangeNotifier {
       !kIsWeb && (Platform.isAndroid || Platform.isIOS);
 
   static String get bannerId => Platform.isAndroid
-      ? (kReleaseMode
+      ? (!testMode
             ? const String.fromEnvironment(
                 'ADMOB_ANDROID_BANNER',
                 defaultValue: 'ca-app-pub-9712392194582442/3166923960',
               )
             : 'ca-app-pub-3940256099942544/6300978111')
-      : (kReleaseMode
+      : (!testMode
             ? const String.fromEnvironment(
                 'ADMOB_IOS_BANNER',
                 defaultValue: 'ca-app-pub-9712392194582442/9445090537',
               )
             : 'ca-app-pub-3940256099942544/2934735716');
   static String get rewardId => Platform.isAndroid
-      ? (kReleaseMode
+      ? (!testMode
             ? const String.fromEnvironment(
                 'ADMOB_ANDROID_REWARD',
                 defaultValue: 'ca-app-pub-9712392194582442/6691236005',
               )
             : 'ca-app-pub-3940256099942544/5224354917')
-      : (kReleaseMode
+      : (!testMode
             ? const String.fromEnvironment(
                 'ADMOB_IOS_REWARD',
                 defaultValue: 'ca-app-pub-9712392194582442/7899220943',
@@ -58,9 +64,9 @@ class AdService extends ChangeNotifier {
             : 'ca-app-pub-3940256099942544/1712485313');
 
   Future<void> start() async {
-    if (!configured || _consentResolved) return;
+    if (!configured || (testMode ? ready : _consentResolved)) return;
     if (_starting != null) return _starting!;
-    final task = _startConsent();
+    final task = testMode ? _startTestAds() : _startConsent();
     _starting = task;
     try {
       await task;
@@ -85,6 +91,31 @@ class AdService extends ChangeNotifier {
     } catch (_) {
       // Retry on a future foreground event; gameplay remains available.
     }
+  }
+
+  // Sample ad units are independent of the publisher's AdMob account.
+  // This path is for local development only, never production traffic.
+  Future<void> _startTestAds() async {
+    if (!testMode ||
+        !supported ||
+        !bannerId.startsWith('ca-app-pub-3940256099942544/') ||
+        !rewardId.startsWith('ca-app-pub-3940256099942544/')) {
+      return;
+    }
+    _lastConsentAttempt = DateTime.now();
+    privacyRequired = false;
+    try {
+      if (!_initialized) {
+        await MobileAds.instance.initialize();
+        _initialized = true;
+      }
+      ready = true;
+      debugPrint('[AdMob TEST] SDK initialized. Sample IDs only.');
+    } catch (error) {
+      ready = false;
+      debugPrint('[AdMob TEST] SDK initialization failed: $error');
+    }
+    notifyListeners();
   }
 
   Future<void> _startConsent() async {
@@ -125,7 +156,7 @@ class AdService extends ChangeNotifier {
   }
 
   Future<void> showPrivacyOptions() async {
-    if (!configured || _starting != null) return;
+    if (testMode || !configured || _starting != null) return;
     final done = Completer<void>();
     ready = false;
     notifyListeners();
@@ -160,7 +191,14 @@ class AdService extends ChangeNotifier {
         adUnitId: rewardId,
         request: const AdRequest(nonPersonalizedAds: true),
         rewardedAdLoadCallback: RewardedAdLoadCallback(
-          onAdFailedToLoad: (_) => finish(false),
+          onAdFailedToLoad: (error) {
+            if (testMode) {
+              debugPrint(
+                '[AdMob TEST] Reward load failed: ${error.code} ${error.message}',
+              );
+            }
+            finish(false);
+          },
           onAdLoaded: (ad) async {
             loadTimeout?.cancel();
             if (expired) {
@@ -263,10 +301,20 @@ class _SudokuBannerState extends State<SudokuBanner> {
         onAdLoaded: (ad) {
           if (mounted && identical(ad, _ad)) {
             _failures = 0;
+            if (AdService.testMode) {
+              debugPrint('[AdMob TEST] Banner loaded.');
+            }
             setState(() => _loaded = true);
           }
         },
-        onAdFailedToLoad: (ad, error) => _onLoadFailure(ad),
+        onAdFailedToLoad: (ad, error) {
+          if (AdService.testMode) {
+            debugPrint(
+              '[AdMob TEST] Banner load failed: ${error.code} ${error.message}',
+            );
+          }
+          _onLoadFailure(ad);
+        },
       ),
     );
     _ad = ad;

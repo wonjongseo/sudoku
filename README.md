@@ -12,6 +12,23 @@ flutter run
 
 프로젝트 Dart SDK 조건은 ^3.10.8입니다. Flutter SDK의 내장 Dart 버전도 조건을 만족해야 합니다. Debug/Profile 광고는 테스트 ID, Release는 실제 배너·보상형 ID를 지정하지 않으면 광고 요청을 하지 않습니다. 후원 상품은 기존 제품 ID를 사용합니다. Android/iOS 실제 광고 단위 및 결제 상품 등록은 별도 진행해야 합니다.
 
+## 광고 테스트 (앱 스토어 등록 전)
+
+- Debug/Profile은 항상 Google 공식 샘플 앱/배너/보상형 ID를 사용합니다.
+- Release도 명시적으로 테스트 광고를 활성화할 수 있습니다.
+
+```sh
+flutter run --release --dart-define=ADMOB_TEST_MODE=true
+flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
+```
+
+- 이 플래그를 지정하면 배너/보상형 모두 Google 공식 샘플 광고 단위로 요청하며, 기존 Release 네이티브 AdMob App ID는 유지합니다. 플래그가 없는 Release는 항상 실제 광고 단위를 사용합니다.
+- 설정 > 광고 테스트 (개발용) > 보상형 광고 테스트에서 콜백 확인. 하단 배너에서 Test Ad 표시 확인.
+- 테스트 메뉴에서 광고를 봐도 게임의 힌트/기록은 변경되지 않습니다. 실제 게임의 힌트 보상 로직은 유지됩니다.
+- 실패 시 Flutter/Xcode/Logcat의 `[AdMob TEST]` 로그를 확인합니다.
+- 스토어 제출용 Release에서는 **반드시** 테스트 플래그를 생략하거나 `ADMOB_TEST_MODE=false`로 빌드합니다.
+- 실제 광고의 UMP 동의 처리는 일반 Release에서 그대로 사용됩니다.
+
 ## 검증
 
 ```sh

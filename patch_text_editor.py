@@ -1,208 +1,540 @@
 #!/usr/bin/env python3
-"""Daily Sudoku - Android/iOS AdMob 배너 + 보상형 광고 연결.
+"""Daily Sudoku: Release 빌드의 명시적 테스트 광고 모드.
 
-최신 main (이전 iOS/Android 배너 패치 적용본) 기준.
-프로젝트 루트에서 실행: python3 ~/Downloads/sudoku_admob_rewarded_patch.py
---project PATH: 프로젝트 루트 지정
---dry-run: 실제로 변경하지 않고 적용 가능 여부 확인
---verify: 광고 설정 적용 상태 확인 (Flutter 실기기 테스트와는 별도)
-Git 커밋/푸시, 앱 빌드·배포, 광고 호출, 서명 변경은 수행하지 않습니다.
+프로젝트 루트: python3 ~/Downloads/sudoku_release_test_ads_patch.py
+--project PATH: 프로젝트 위치
+--dry-run: 적용 가능 여부만 검사
+--verify: 패치 적용 상태 확인 (실기기 확인과 별도)
+이전 개발용 테스트 광고 패치가 없어도 적용 가능합니다.
+테스트: flutter run --release --dart-define=ADMOB_TEST_MODE=true
+스토어 제출: 테스트 플래그 생략 또는 ADMOB_TEST_MODE=false
+Release 기본 실제 광고 ID, UMP, 네이티브 App ID 및 서명 설정 유지.
 """
 import argparse
 import difflib
-import json
-import os
-import plistlib
 import re
 import subprocess
 import sys
-import xml.etree.ElementTree as ET
 from pathlib import Path
 
-ANDROID_APP = "ca-app-pub-9712392194582442~3057957803"
-IOS_APP = "ca-app-pub-9712392194582442~1758172208"
-UNITS = {
-    "ADMOB_ANDROID_BANNER": "ca-app-pub-9712392194582442/3166923960",
-    "ADMOB_ANDROID_REWARD": "ca-app-pub-9712392194582442/6691236005",
-    "ADMOB_IOS_BANNER": "ca-app-pub-9712392194582442/9445090537",
-    "ADMOB_IOS_REWARD": "ca-app-pub-9712392194582442/7899220943",
-}
-TEST_PUBLISHER = "ca-app-pub-3940256099942544"
-DEMO_UNITS = {
-    "ADMOB_ANDROID_BANNER": TEST_PUBLISHER + "/6300978111",
-    "ADMOB_ANDROID_REWARD": TEST_PUBLISHER + "/5224354917",
-    "ADMOB_IOS_BANNER": TEST_PUBLISHER + "/2934735716",
-    "ADMOB_IOS_REWARD": TEST_PUBLISHER + "/1712485313",
-}
-DEMO_ANDROID = TEST_PUBLISHER + "~3347511713"
-DEMO_IOS = TEST_PUBLISHER + "~1458002511"
+DEMO = "ca-app-pub-3940256099942544"
+DEMO_IDS = (
+    DEMO + "/6300978111", DEMO + "/2934735716",
+    DEMO + "/5224354917", DEMO + "/1712485313",
+)
+LIVE_IDS = (
+    "ca-app-pub-9712392194582442/3166923960",
+    "ca-app-pub-9712392194582442/9445090537",
+    "ca-app-pub-9712392194582442/6691236005",
+    "ca-app-pub-9712392194582442/7899220943",
+)
 
-TEST = """import 'package:daily_sudoku/app/services/ads/ad_service.dart';
+DEMO_INIT = """  // Sample ad units are independent of the publisher's AdMob account.
+  // This path is for local development only, never production traffic.
+  Future<void> _startTestAds() async {
+    if (!testMode ||
+        !supported ||
+        !bannerId.startsWith('ca-app-pub-3940256099942544/') ||
+        !rewardId.startsWith('ca-app-pub-3940256099942544/')) {
+      return;
+    }
+    _lastConsentAttempt = DateTime.now();
+    privacyRequired = false;
+    try {
+      if (!_initialized) {
+        await MobileAds.instance.initialize();
+        _initialized = true;
+      }
+      ready = true;
+      debugPrint('[AdMob TEST] SDK initialized. Sample IDs only.');
+    } catch (error) {
+      ready = false;
+      debugPrint('[AdMob TEST] SDK initialization failed: $error');
+    }
+    notifyListeners();
+  }
+
+"""
+
+PANEL = """import 'package:flutter/material.dart';
+import '../services/ads/ad_service.dart';
+
+/// Local developer diagnostics. This never modifies a puzzle or hint balance.
+class AdTestPanel extends StatefulWidget {
+  const AdTestPanel({required this.service, super.key});
+
+  final AdService service;
+
+  @override
+  State<AdTestPanel> createState() => _AdTestPanelState();
+}
+
+class _AdTestPanelState extends State<AdTestPanel> {
+  bool _busy = false;
+  String? _result;
+
+  Future<void> _run({required bool reward}) async {
+    if (!AdService.testMode || _busy) return;
+    setState(() {
+      _busy = true;
+      _result = null;
+    });
+    String result;
+    try {
+      if (reward) {
+        final earned = await widget.service.reward();
+        result = earned
+            ? '보상 콜백 수신 성공 (실제 게임 보상 없음)'
+            : '보상 없음: 광고 로딩 실패 또는 시청 미완료';
+      } else {
+        await widget.service.start();
+        result = widget.service.ready
+            ? '테스트 광고 SDK 연결 완료'
+            : 'SDK 연결 실패: 네트워크 및 실행 로그 확인';
+      }
+    } catch (_) {
+      result = '테스트 광고 오류: 실행 로그 확인';
+    }
+    if (!mounted) return;
+    setState(() {
+      _busy = false;
+      _result = result;
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    if (!AdService.testMode) return const SizedBox.shrink();
+    return ListenableBuilder(
+      listenable: widget.service,
+      builder: (context, _) => Card(
+        child: Padding(
+          padding: const EdgeInsets.all(16),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Row(
+                children: [
+                  Icon(Icons.bug_report_outlined, size: 20),
+                  SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      '광고 테스트 (개발용)',
+                      style: TextStyle(fontWeight: FontWeight.w700),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Text(
+                widget.service.ready
+                    ? 'SDK 연결 완료 · Google 테스트 광고'
+                    : 'SDK 연결 대기 중',
+              ),
+              const SizedBox(height: 4),
+              const Text('배너: 화면 하단의 Test Ad 표시를 확인하세요.'),
+              const Text('보상형: 아래 버튼으로 즉시 확인할 수 있습니다.'),
+              const SizedBox(height: 12),
+              if (_busy) const LinearProgressIndicator(),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  OutlinedButton(
+                    onPressed: _busy || widget.service.ready
+                        ? null
+                        : () => _run(reward: false),
+                    child: const Text('SDK 다시 연결'),
+                  ),
+                  FilledButton.tonal(
+                    onPressed: _busy || !widget.service.ready
+                        ? null
+                        : () => _run(reward: true),
+                    child: const Text('보상형 광고 테스트'),
+                  ),
+                ],
+              ),
+              if (_result != null) ...[
+                const SizedBox(height: 8),
+                Semantics(liveRegion: true, child: Text(_result!)),
+              ],
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
+"""
+
+OLD_TEST = """import 'package:daily_sudoku/app/services/ads/ad_service.dart';
+import 'package:daily_sudoku/app/ui/ad_test_panel.dart';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+class _FakeAdService extends AdService {
+  _FakeAdService({required this.earned}) {
+    ready = true;
+  }
+
+  final bool earned;
+  int calls = 0;
+
+  @override
+  Future<bool> reward() async {
+    calls++;
+    return earned;
+  }
+}
+
 void main() {
-  test('registered Android and iOS rewarded units are valid in release', () {
-    for (final id in [
-      'ca-app-pub-9712392194582442/6691236005',
-      'ca-app-pub-9712392194582442/7899220943',
-    ]) {
-      expect(AdService.isUnitUsable(id, release: true), isTrue);
-    }
+  test('demo initialization is confined to development builds', () {
+    expect(AdService.testMode, !kReleaseMode);
   });
 
-  test('rewarded mock units are valid only outside release', () {
-    for (final id in [
-      'ca-app-pub-3940256099942544/5224354917',
-      'ca-app-pub-3940256099942544/1712485313',
-    ]) {
-      expect(AdService.isUnitUsable(id, release: false), isTrue);
-      expect(AdService.isUnitUsable(id, release: true), isFalse);
-    }
-    expect(AdService.isUnitUsable('', release: true), isFalse);
+  testWidgets('test reward callback reports success', (tester) async {
+    final service = _FakeAdService(earned: true);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: AdTestPanel(service: service))),
+    );
+    await tester.tap(find.text('보상형 광고 테스트'));
+    await tester.pumpAndSettle();
+    expect(service.calls, 1);
+    expect(find.text('보상 콜백 수신 성공 (실제 게임 보상 없음)'), findsOneWidget);
+    await tester.pumpWidget(const SizedBox.shrink());
+    service.dispose();
+  });
+
+  testWidgets('failed or incomplete ad reports no reward', (tester) async {
+    final service = _FakeAdService(earned: false);
+    await tester.pumpWidget(
+      MaterialApp(home: Scaffold(body: AdTestPanel(service: service))),
+    );
+    await tester.tap(find.text('보상형 광고 테스트'));
+    await tester.pumpAndSettle();
+    expect(service.calls, 1);
+    expect(
+      find.text('보상 없음: 광고 로딩 실패 또는 시청 미완료'),
+      findsOneWidget,
+    );
+    await tester.pumpWidget(const SizedBox.shrink());
+    service.dispose();
   });
 }
 """
 
-DOC_REPLACEMENTS = (
-    (
-        "- Android: 실제 앱 ID는 android/app/build.gradle.kts, 실제 배너 ID는 AdService의 Release 기본값에 반영. ORG_GRADLE_PROJECT_ADMOB_APP_ID로 앱 ID를 덮어쓸 수 있음.",
-        "- Android: 실제 앱 ID는 android/app/build.gradle.kts, 배너/보상형 ID는 AdService의 Release 기본값에 반영. ORG_GRADLE_PROJECT_ADMOB_APP_ID로 앱 ID를 덮어쓸 수 있음.",
-    ),
-    (
-        "- iOS: 실제 앱 ID는 ios/Flutter/Release.xcconfig, 실제 배너 ID는 AdService의 Release 기본값에 반영. 기존 AdsRelease.local.xcconfig로 앱 ID를 덮어쓸 수 있음. Xcode 기본 Run은 Debug.",
-        "- iOS: 실제 앱 ID는 ios/Flutter/Release.xcconfig, 배너/보상형 ID는 AdService의 Release 기본값에 반영. 기존 AdsRelease.local.xcconfig로 앱 ID를 덮어쓸 수 있음. Xcode 기본 Run은 Debug.",
-    ),
-    (
-        "- iOS 보상형 광고 ID는 아직 미등록. 배너는 별도로 작동하며 실제 보상형 ID 등록 전에는 추가 힌트 광고 비활성.",
-        "- Android/iOS 배너 및 보상형 광고 ID 4개 등록 완료. 보상형은 광고 시청 보상 콜백 성공 시 힌트 1회 지급. 광고가 준비되지 않으면 보상 없음.",
-    ),
-    (
-        "- iOS 배너 기본값만 사용할 때는 flutter build ipa --release로 빌드 가능. JSON 기반 --dart-define-from-file 전달 시에는 실제 ID 또는 비어 있는 보상형 키를 사용.",
-        "- 등록된 광고 ID 기본값을 사용할 때 Android는 flutter build appbundle --release, iOS는 flutter build ipa --release로 빌드 가능. JSON 기반 --dart-define-from-file 사용 시 실제 ID가 반영된 최신 파일 사용.",
-    ),
-    (
-        "1. cp tool/admob.release.example.json admob.release.json 후 출시 플랫폼의 배너 ID 확인. 보상형 ID가 없으면 빈 문자열로 유지.",
-        "1. cp tool/admob.release.example.json admob.release.json 후 출시 플랫폼의 배너/보상형 ID 확인. 보상형을 의도적으로 끄려는 경우에만 보상형 키를 빈 문자열로 설정.",
-    ),
-)
+OLD_README_SECTION = """## 광고 테스트 (앱 스토어 등록 전)
 
-def require(condition, message):
+- 개발용: `flutter run --debug` 또는 실기기 `flutter run --profile`.
+- Debug/Profile은 Google 공식 샘플 앱/배너/보상형 ID만 사용합니다.
+- 개발용 SDK는 샘플 광고 전용 경로로 초기화합니다.
+- 하단 배너에서 Test Ad 표시를 확인하고, 설정 > 광고 테스트 (개발용) > 보상형 광고 테스트에서 보상 콜백을 확인합니다.
+- 테스트 버튼은 실제 게임 힌트/기록을 변경하지 않습니다. 실제 게임에서도 힌트 2회 소진 후 보상형 테스트 광고를 확인할 수 있습니다.
+- 실패 시 Flutter/Xcode/Logcat의 `[AdMob TEST]` 로그와 네트워크 연결을 확인합니다.
+- Release에서는 테스트 패널과 테스트 초기화 경로가 비활성화되며, 기존 실제 광고 ID 및 UMP 동의 처리가 유지됩니다. 배포용 빌드는 테스트 광고가 아닌 실제 광고 설정을 사용합니다.
+
+"""
+
+OLD_MODE_TEST = """  test('demo initialization is confined to development builds', () {
+    expect(AdService.testMode, !kReleaseMode);
+  });"""
+NEW_MODE_TEST = """  test('demo mode honors an explicit release opt-in', () {
+    const requested = bool.fromEnvironment('ADMOB_TEST_MODE');
+    expect(AdService.forceTestAds, requested);
+    expect(AdService.testMode, !kReleaseMode || requested);
+    if (AdService.testMode) {
+      expect(
+        AdService.bannerId.startsWith('ca-app-pub-3940256099942544/'),
+        isTrue,
+      );
+      expect(
+        AdService.rewardId.startsWith('ca-app-pub-3940256099942544/'),
+        isTrue,
+      );
+    }
+  });"""
+TEST = OLD_TEST.replace(OLD_MODE_TEST, NEW_MODE_TEST)
+
+README_SECTION = """## 광고 테스트 (앱 스토어 등록 전)
+
+- Debug/Profile은 항상 Google 공식 샘플 앱/배너/보상형 ID를 사용합니다.
+- Release도 명시적으로 테스트 광고를 활성화할 수 있습니다.
+
+```sh
+flutter run --release --dart-define=ADMOB_TEST_MODE=true
+flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
+```
+
+- 이 플래그를 지정하면 배너/보상형 모두 Google 공식 샘플 광고 단위로 요청하며, 기존 Release 네이티브 AdMob App ID는 유지합니다. 플래그가 없는 Release는 항상 실제 광고 단위를 사용합니다.
+- 설정 > 광고 테스트 (개발용) > 보상형 광고 테스트에서 콜백 확인. 하단 배너에서 Test Ad 표시 확인.
+- 테스트 메뉴에서 광고를 봐도 게임의 힌트/기록은 변경되지 않습니다. 실제 게임의 힌트 보상 로직은 유지됩니다.
+- 실패 시 Flutter/Xcode/Logcat의 `[AdMob TEST]` 로그를 확인합니다.
+- 스토어 제출용 Release에서는 **반드시** 테스트 플래그를 생략하거나 `ADMOB_TEST_MODE=false`로 빌드합니다.
+- 실제 광고의 UMP 동의 처리는 일반 Release에서 그대로 사용됩니다.
+
+"""
+
+def need(condition, message):
     if not condition:
         raise ValueError(message)
 
-def patch_service(text):
-    # The previous banner patch already separates banner/reward readiness.
-    # Do not alter consent, reward callbacks, hint state or banner placement.
+def replace(text, old, new, label):
+    if new in text:
+        need(text.count(new) == 1, label + ": 중복 코드 발견")
+        return text
+    need(text.count(old) == 1, label + ": 예상 코드가 달라 중단합니다.")
+    return text.replace(old, new, 1)
+
+def base_service_patch(text):
+    # Confirm both development fallback IDs and production IDs are present.
+    for ident in DEMO_IDS + LIVE_IDS:
+        need(ident in text, "AdService 광고 ID 확인 필요: " + ident)
+    text = replace(
+        text,
+        "  static bool get configured => bannerConfigured || rewardConfigured;",
+        "  static const bool testMode = !kReleaseMode;\n\n"
+        "  static bool get configured => bannerConfigured || rewardConfigured;",
+        "testMode",
+    )
+    text = replace(
+        text,
+        "    if (!configured || _consentResolved) return;",
+        "    if (!configured || (testMode ? ready : _consentResolved)) return;",
+        "start readiness",
+    )
+    text = replace(
+        text,
+        "    final task = _startConsent();",
+        "    final task = testMode ? _startTestAds() : _startConsent();",
+        "test initialization",
+    )
+    text = replace(
+        text, "  Future<void> _startConsent() async {",
+        DEMO_INIT + "  Future<void> _startConsent() async {", "demo SDK",
+    )
+    text = replace(
+        text, "    if (!configured || _starting != null) return;",
+        "    if (testMode || !configured || _starting != null) return;",
+        "privacy options",
+    )
+    text = replace(
+        text,
+        "          onAdFailedToLoad: (_) => finish(false),",
+        """          onAdFailedToLoad: (error) {
+            if (testMode) {
+              debugPrint(
+                '[AdMob TEST] Reward load failed: ${error.code} ${error.message}',
+              );
+            }
+            finish(false);
+          },""",
+        "reward log",
+    )
+    text = replace(
+        text,
+        "            _failures = 0;\n            setState(() => _loaded = true);",
+        """            _failures = 0;
+            if (AdService.testMode) {
+              debugPrint('[AdMob TEST] Banner loaded.');
+            }
+            setState(() => _loaded = true);""",
+        "banner loaded log",
+    )
+    text = replace(
+        text,
+        "        onAdFailedToLoad: (ad, error) => _onLoadFailure(ad),",
+        """        onAdFailedToLoad: (ad, error) {
+          if (AdService.testMode) {
+            debugPrint(
+              '[AdMob TEST] Banner load failed: ${error.code} ${error.message}',
+            );
+          }
+          _onLoadFailure(ad);
+        },""",
+        "banner failure log",
+    )
+    # Fail closed if any important release rule is absent.
     for token in (
-        "bannerConfigured || rewardConfigured",
         "(!release || !id.startsWith('ca-app-pub-3940256099942544/'))",
+        "ConsentInformation.instance.canRequestAds()",
+        "ConsentInformation.instance.requestConsentInfoUpdate(",
         "if (!ready || !rewardConfigured || _rewardBusy) return false;",
-        "RewardedAd.load(",
-        "adUnitId: rewardId",
         "onUserEarnedReward:",
         "finish(earned)",
-        "!AdService.bannerConfigured",
+        "nonPersonalizedAds: true",
     ):
-        require(token in text, "AdService: 기존 배너 패치/보상 로직 확인 필요: " + token)
-    for key, expected in UNITS.items():
-        # Match the release-only environment default AND its untouched
-        # development fallback; refuse changes to an unrecognized layout.
+        need(token in text, "기존 광고 동의/보상 정책 확인 필요: " + token)
+    return text
+
+def service_patch(text):
+    # Base main or the earlier Debug/Profile-only patch.
+    if "  static const bool testMode =" not in text:
+        text = base_service_patch(text)
+    for ident in DEMO_IDS + LIVE_IDS:
+        need(ident in text, "AdService 광고 ID 확인 필요: " + ident)
+    text = replace(
+        text,
+        "  static const bool testMode = !kReleaseMode;",
+        "  static const bool forceTestAds = bool.fromEnvironment(\n"
+        "    'ADMOB_TEST_MODE',\n"
+        "    defaultValue: false,\n"
+        "  );\n"
+        "  static const bool testMode = !kReleaseMode || forceTestAds;",
+        "Release opt-in",
+    )
+    text = replace(
+        text,
+        "  // Never request sample ad units in a release build.",
+        "  // Only explicit test builds may request sample ad units in release.",
+        "release comment",
+    )
+
+    # A forced test Release must select test units, even when other
+    # ADMOB_* dart-defines contain production units.
+    old_config = "release: kReleaseMode"
+    new_config = "release: !testMode"
+    if old_config in text:
+        need(text.count(old_config) == 2 and new_config not in text,
+             "배너/보상형 광고 준비 조건 확인 필요")
+        text = text.replace(old_config, new_config)
+    need(text.count(new_config) == 2, "테스트 광고 허용 설정 확인 필요")
+
+    old_selector = r"\(\s*kReleaseMode(?=\s*\?)"
+    new_selector = r"\(\s*!testMode(?=\s*\?)"
+    if re.search(old_selector, text):
+        text, count = re.subn(old_selector, "(!testMode", text)
+        need(count == 4, "4개 광고 ID 선택 조건 확인 필요")
+    need(len(re.findall(new_selector, text)) == 4,
+         "4개 테스트 광고 ID 선택 조건 확인 필요")
+
+    # Verify every selected branch still has the expected pair, preventing
+    # an accidental real ad request in the explicit test mode.
+    for key, live, demo in (
+        ("ADMOB_ANDROID_BANNER", LIVE_IDS[0], DEMO_IDS[0]),
+        ("ADMOB_IOS_BANNER", LIVE_IDS[1], DEMO_IDS[1]),
+        ("ADMOB_ANDROID_REWARD", LIVE_IDS[2], DEMO_IDS[2]),
+        ("ADMOB_IOS_REWARD", LIVE_IDS[3], DEMO_IDS[3]),
+    ):
         pattern = (
-            r"(kReleaseMode\s*\?\s*const String\.fromEnvironment\(\s*'"
-            + re.escape(key)
-            + r"',\s*defaultValue:\s*')([^']*)"
-            + r"(',\s*\)\s*:\s*'"
-            + re.escape(DEMO_UNITS[key])
-            + r"')"
+            r"\(\s*!testMode\s*\?\s*const String\.fromEnvironment\(\s*'"
+            + key + r"',\s*defaultValue:\s*'" + re.escape(live)
+            + r"',\s*\)\s*:\s*'" + re.escape(demo) + r"'\)"
         )
-        text, count = re.subn(pattern, lambda m: m[1] + expected + m[3], text)
-        require(count == 1, f"{key}: Release/개발 ID 정의가 예상과 다릅니다.")
-    return text
-
-def patch_gradle(text):
-    pattern = r'(providers\.gradleProperty\("ADMOB_APP_ID"\)\.orElse\(")([^"]+)("\)\.get\(\))'
-    updated, count = re.subn(pattern, lambda m: m[1] + ANDROID_APP + m[3], text)
-    require(count == 1, "Android Gradle App ID 설정 확인 필요")
-    for build in (
-        r'debug\s*\{[^}]*',
-        r'matching\s*\{\s*it\.name\s*==\s*"profile"\s*\}\s*\.configureEach\s*\{[^}]*',
+        need(re.search(pattern, text), key + ": 실제/샘플 ID 선택 검증 실패")
+    for token in (
+        "testMode ? _startTestAds() : _startConsent()",
+        "if (!testMode ||",
+        "!bannerId.startsWith('ca-app-pub-3940256099942544/')",
+        "!rewardId.startsWith('ca-app-pub-3940256099942544/')",
+        "(!release || !id.startsWith('ca-app-pub-3940256099942544/'))",
+        "ConsentInformation.instance.canRequestAds()",
+        "ConsentInformation.instance.requestConsentInfoUpdate(",
+        "if (!ready || !rewardConfigured || _rewardBusy) return false;",
+        "onUserEarnedReward:",
+        "finish(earned)",
+        "nonPersonalizedAds: true",
     ):
-        require(re.search(build + re.escape('"' + DEMO_ANDROID + '"'), updated, re.S),
-                "Android Debug/Profile App ID가 테스트용인지 확인 필요")
-    return updated
-
-def patch_android_properties(text):
-    # Only synchronize an existing project-level override, never add one.
-    return re.sub(r"^([ \t]*ADMOB_APP_ID[ \t]*[=:][ \t]*).*$",
-                  lambda m: m[1] + ANDROID_APP, text, flags=re.M)
-
-def patch_xcconfig(text, required=True):
-    pattern = r"^([ \t]*ADMOB_APP_ID[ \t]*=[ \t]*)([^\r\n]*?)([ \t]*(?://.*)?)$"
-    updated, count = re.subn(pattern, lambda m: m[1] + IOS_APP + m[3],
-                             text, flags=re.M)
-    require(count > 0 or not required, "iOS Release App ID 설정 확인 필요")
-    return updated
-
-def patch_json(text):
-    obj = json.loads(text)
-    require(isinstance(obj, dict), "광고 JSON은 객체여야 합니다.")
-    if all(obj.get(k) == v for k, v in UNITS.items()):
-        return text
-    # Synchronize all four IDs, including ignored local files which may
-    # otherwise override the new release defaults with old empty values.
-    obj.update(UNITS)
-    return json.dumps(obj, ensure_ascii=False, indent=2) + "\n"
-
-def patch_docs(text):
-    for old, new in DOC_REPLACEMENTS:
-        if new in text:
-            continue
-        require(text.count(old) == 1, "출시 문서 기존 광고 설정 문구 확인 필요")
-        text = text.replace(old, new, 1)
+        need(token in text, "기존 광고 동의/보상 정책 확인 필요: " + token)
     return text
+
+
+def test_patch(text):
+    return replace(text, OLD_MODE_TEST, NEW_MODE_TEST, "광고 모드 테스트")
+
+def shell_patch(text):
+    text = replace(text,
+                   "import 'game_over_view.dart';",
+                   "import 'ad_test_panel.dart';\nimport 'game_over_view.dart';",
+                   "test panel import")
+    text = replace(
+        text,
+        "      if (ads.privacyRequired)\n",
+        "      if (AdService.testMode && AdService.supported)\n"
+        "        AdTestPanel(service: ads),\n"
+        "      if (ads.privacyRequired)\n",
+        "settings test panel",
+    )
+    need("SudokuBanner(service: ads)" in text, "기존 하단 배너 확인 필요")
+    need("active.grantRewardHint();" in text and "final earned = await ads.reward();" in text,
+         "기존 게임 보상 처리 확인 필요")
+    return text
+
+def readme_patch(text):
+    if README_SECTION in text:
+        return text
+    if OLD_README_SECTION in text:
+        return text.replace(OLD_README_SECTION, README_SECTION, 1)
+    need("## 광고 테스트 (앱 스토어 등록 전)" not in text,
+         "README에 다른 광고 테스트 섹션이 있습니다.")
+    return replace(text, "## 검증\n", README_SECTION + "## 검증\n", "README 광고 테스트")
+
+
+def docs_patch(text):
+    old = "- Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release: 실제 ID가 있는 광고 형식만 요청. 광고가 없거나 거절되어도 오프라인 게임 가능.\n"
+    previous = (
+        "- 앱 등록 전: flutter run --debug 또는 실기기 flutter run --profile. "
+        "설정의 광고 테스트 (개발용)에서 보상형을 즉시 확인. "
+        "SDK 초기화 오류/배너 로딩 실패는 [AdMob TEST] 로그 확인. "
+        "Release는 기존 UMP 동의 처리 및 실제 광고만 사용하며 테스트 메뉴는 숨김.\n"
+    )
+    new = (
+        "- Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release 기본값: 실제 광고 단위 및 UMP 동의 처리. "
+        "광고가 없거나 거절되어도 오프라인 게임 가능.\n"
+        "- Release 테스트: flutter run --release --dart-define=ADMOB_TEST_MODE=true. "
+        "배너/보상형은 공식 샘플 광고 단위, 설정의 개발용 광고 테스트 메뉴 표시. "
+        "네이티브 App ID는 기존 Release ID 유지. 스토어 제출 빌드에는 테스트 플래그를 생략하거나 false 사용.\n"
+    )
+    if new in text:
+        return text
+    if old + previous in text:
+        return text.replace(old + previous, new, 1)
+    return replace(text, old, new, "출시 문서")
+
+
+def release_check_patch(text):
+    # Reject an enabled/ambiguous test flag in a store-release JSON file.
+    # The checker is not run for local test Release builds.
+    return replace(
+        text, "    platform = args.platform.upper()",
+        """    if units.get("ADMOB_TEST_MODE") not in (None, False, "false"):
+        errors.append("ADMOB_TEST_MODE: 스토어 제출용 광고 설정은 false 또는 키 생략")
+    platform = args.platform.upper()""",
+        "출시용 테스트 플래그 검사",
+    )
 
 def read(root, name):
     p = root / name
-    require(not p.is_symlink() and p.resolve().is_relative_to(root),
-            "심볼릭 링크/외부 경로는 수정하지 않음: " + name)
+    need(not p.is_symlink() and p.resolve().is_relative_to(root),
+         "심볼릭 링크 또는 외부 경로 수정 금지: " + name)
     return p.read_bytes().decode("utf-8")
 
-def diff(name, old, new):
+def check_native(root):
+    android = read(root, "android/app/build.gradle.kts")
+    test_app = DEMO + "~3347511713"
+    for pattern in (
+        r'debug\s*\{[^}]*',
+        r'matching\s*\{\s*it\.name\s*==\s*"profile"\s*\}\s*\.configureEach\s*\{[^}]*',
+    ):
+        need(re.search(pattern + re.escape('"' + test_app + '"'), android, re.S),
+             "Android Debug/Profile 테스트 App ID 확인 필요")
+    need("ca-app-pub-9712392194582442~3057957803" in android,
+         "Android 실제 App ID 확인 필요")
+    for mode in ("Debug", "Profile"):
+        s = read(root, f"ios/Flutter/{mode}.xcconfig")
+        need(re.findall(r"^[ \t]*ADMOB_APP_ID[ \t]*=[ \t]*(\S+)", s, re.M)
+             == [DEMO + "~1458002511"], f"iOS {mode} 테스트 App ID 확인 필요")
+    need("ca-app-pub-9712392194582442~1758172208" in
+         read(root, "ios/Flutter/Release.xcconfig"), "iOS Release App ID 확인 필요")
+
+def diff(path, old, new):
     before = [] if old is None else old.splitlines(keepends=True)
     after = new.splitlines(keepends=True)
-    lines = difflib.unified_diff(
-        before, after, fromfile="/dev/null" if old is None else "a/" + name,
-        tofile="b/" + name,
-    )
-    return "".join(
-        line if line.endswith("\n") else line + "\n\\ No newline at end of file\n"
-        for line in lines
-    )
-
-def check_native(root):
-    manifest = ET.fromstring(read(root, "android/app/src/main/AndroidManifest.xml"))
-    ns = "{http://schemas.android.com/apk/res/android}"
-    require(any(item.get(ns+"name") == "com.google.android.gms.ads.APPLICATION_ID"
-                and item.get(ns+"value") == "${adMobAppId}"
-                for item in manifest.findall("application/meta-data")),
-            "AndroidManifest.xml에 AdMob placeholder가 없음")
-    require(any(item.get(ns+"name") == "android.permission.INTERNET"
-                for item in manifest.findall("uses-permission")),
-            "Android INTERNET 권한 없음")
-    for mode in ("Debug", "Profile"):
-        content = read(root, f"ios/Flutter/{mode}.xcconfig")
-        ids = re.findall(r"^[ \t]*ADMOB_APP_ID[ \t]*=[ \t]*(\S+)", content, re.M)
-        require(ids == [DEMO_IOS], f"iOS {mode} App ID는 테스트용이어야 합니다.")
-    plist_file = root / "ios/Runner/Info.plist"
-    plist = plistlib.loads(plist_file.read_bytes())
-    require(plist.get("GADApplicationIdentifier") == "$(ADMOB_APP_ID)",
-            "iOS Info.plist AdMob placeholder 확인 필요")
-    scheme = ET.fromstring(read(
-        root, "ios/Runner.xcodeproj/xcshareddata/xcschemes/Runner.xcscheme"))
-    require(scheme.find("LaunchAction").get("buildConfiguration") == "Debug",
-            "Xcode Run은 Debug로 설정해야 합니다.")
-    require(scheme.find("ArchiveAction").get("buildConfiguration") == "Release",
-            "Xcode Archive는 Release로 설정해야 합니다.")
+    raw = difflib.unified_diff(before, after,
+        fromfile="/dev/null" if old is None else "a/" + path,
+        tofile="b/" + path)
+    return "".join(line if line.endswith("\n") else
+                   line + "\n\\ No newline at end of file\n" for line in raw)
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
@@ -212,79 +544,71 @@ def main():
     group.add_argument("--verify", action="store_true")
     args = parser.parse_args()
     root = args.project.resolve()
-    require(re.search(r"^name:[ \t]*daily_sudoku[ \t]*$", read(root, "pubspec.yaml"), re.M),
-            "Daily Sudoku Flutter 프로젝트 루트에서 실행해 주세요.")
-    require("google_mobile_ads:" in read(root, "pubspec.yaml"), "google_mobile_ads 패키지 없음")
+    need(re.search(r"^name:\s*daily_sudoku\s*$", read(root, "pubspec.yaml"), re.M),
+         "Daily Sudoku 프로젝트 루트에서 실행해 주세요.")
     check_native(root)
-
     transforms = {
-        "lib/app/services/ads/ad_service.dart": patch_service,
-        "android/app/build.gradle.kts": patch_gradle,
-        "ios/Flutter/Release.xcconfig": patch_xcconfig,
-        "tool/admob.release.example.json": patch_json,
-        "docs/STORE_RELEASE.md": patch_docs,
+        "lib/app/services/ads/ad_service.dart": service_patch,
+        "lib/app/ui/app_shell.dart": shell_patch,
+        "README.md": readme_patch,
+        "docs/STORE_RELEASE.md": docs_patch,
+        "tool/check_release.py": release_check_patch,
     }
-
-    for path in ("admob.release.json", "tool/admob.release.local.json"):
-        if (root / path).exists():
-            transforms[path] = patch_json
-    if (root / "ios/Flutter/AdsRelease.local.xcconfig").exists():
-        transforms["ios/Flutter/AdsRelease.local.xcconfig"] = lambda s: patch_xcconfig(s, False)
-    if (root / "android/gradle.properties").exists():
-        transforms["android/gradle.properties"] = patch_android_properties
-
-    pending = {}
-    for path, transform in transforms.items():
+    changes = {}
+    for path, fn in transforms.items():
         old = read(root, path)
         if "\r\n" in old:
-            new = transform(old.replace("\r\n", "\n")).replace("\n", "\r\n")
+            new = fn(old.replace("\r\n", "\n")).replace("\n", "\r\n")
         else:
-            new = transform(old)
-        if new != old:
-            pending[path] = (old, new)
-
-    # Add dedicated regression tests without overwriting existing banner tests.
-    test_path = "test/unit/ad_service_rewarded_config_test.dart"
-    if (root / test_path).exists():
-        require(read(root, test_path).replace("\r\n", "\n") == TEST,
-                f"기존 {test_path}가 다릅니다. 덮어쓰지 않습니다.")
+            new = fn(old)
+        if old != new:
+            changes[path] = (old, new)
+    panel_path = "lib/app/ui/ad_test_panel.dart"
+    if (root / panel_path).exists():
+        panel = read(root, panel_path)
+        for token in ("class AdTestPanel ", "AdService.testMode", "widget.service.reward()"):
+            need(token in panel, "기존 광고 시험 메뉴 확인 필요: " + token)
     else:
-        pending[test_path] = (None, TEST)
+        changes[panel_path] = (None, PANEL)
 
-    override = os.environ.get("ORG_GRADLE_PROJECT_ADMOB_APP_ID")
-    if override is not None and override != ANDROID_APP:
-        print("주의: 현재 ORG_GRADLE_PROJECT_ADMOB_APP_ID가 다른 값입니다.")
-        print("실제 빌드 전에 환경변수와 사용자 Gradle 설정을 확인하세요.")
-    if not pending:
-        print("OK: Android/iOS 앱·배너·보상형 ID 적용 완료 상태입니다.")
+    test_path = "test/widget/ad_test_panel_test.dart"
+    if (root / test_path).exists():
+        old = read(root, test_path)
+        new = test_patch(old.replace("\r\n", "\n"))
+        if "\r\n" in old:
+            new = new.replace("\n", "\r\n")
+        if old != new:
+            changes[test_path] = (old, new)
+    else:
+        changes[test_path] = (None, TEST)
+    if not changes:
+        print("OK: Release 테스트 광고 패치 적용 완료 상태.")
         return 0
-    print("변경 파일:")
-    for name, (old, _) in pending.items():
-        print(" -", name, "(신규)" if old is None else "")
+    print("변경 대상:")
+    for path in changes:
+        print(" -", path)
     if args.verify:
-        print("FAIL: 아직 적용되지 않은 설정이 있습니다.")
+        print("FAIL: 추가 적용 필요.")
         return 1
-
-    patch = "".join(diff(name, old, new) for name, (old, new) in pending.items())
-    git = ["git", "apply", "--whitespace=nowarn"]
-    result = subprocess.run(git + ["--check", "-"], input=patch.encode(),
-                            capture_output=True, cwd=root)
-    require(result.returncode == 0, result.stderr.decode(errors="replace"))
-    if args.dry_run:
-        print("OK: dry-run 완료. 파일은 수정하지 않았습니다.")
-        return 0
-    result = subprocess.run(git + ["-"], input=patch.encode(),
-                            capture_output=True, cwd=root)
-    require(result.returncode == 0, result.stderr.decode(errors="replace"))
-    print("OK: Android/iOS 배너 + 보상형 광고 ID 연결 완료.")
-    print("Debug/Profile은 테스트 광고 유지. 서명·게임 데이터 변경 없음.")
-    print("검증: dart format lib/app/services/ads/ad_service.dart test/unit/ad_service_rewarded_config_test.dart")
-    print("      flutter analyze && flutter test")
+    patch = "".join(diff(path, old, new) for path, (old, new) in changes.items())
+    cmd = ["git", "apply", "--whitespace=nowarn"]
+    for dry in (True, False):
+        if not dry and args.dry_run:
+            print("OK: dry-run 완료. 파일 변경 없음.")
+            return 0
+        res = subprocess.run(cmd + (["--check"] if dry else []) + ["-"],
+                             input=patch.encode("utf-8"), cwd=root, capture_output=True)
+        need(res.returncode == 0, res.stderr.decode("utf-8", errors="replace"))
+    print("OK: Release에서도 명시적 테스트 광고 플래그 지원 완료.")
+    print("실행: flutter run --release --dart-define=ADMOB_TEST_MODE=true")
+    print("설정 > 광고 테스트 (개발용) > 보상형 광고 테스트")
+    print("검증: flutter analyze / flutter test test/widget/ad_test_panel_test.dart")
+    print("스토어 제출: 테스트 플래그 생략 또는 false. 기본 실제 광고·UMP 설정 유지.")
     return 0
 
 if __name__ == "__main__":
     try:
         sys.exit(main())
-    except (OSError, ValueError, KeyError, ET.ParseError, AttributeError) as error:
+    except (OSError, ValueError, KeyError, AttributeError) as error:
         print("FAIL:", error, file=sys.stderr)
         sys.exit(1)

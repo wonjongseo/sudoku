@@ -33,6 +33,8 @@ def main():
     except (ValueError, OSError):
         units = {}
         errors.append("광고 JSON 파일을 읽을 수 없습니다.")
+    if units.get("ADMOB_TEST_MODE") not in (None, False, "false"):
+        errors.append("ADMOB_TEST_MODE: 스토어 제출용 광고 설정은 false 또는 키 생략")
     platform = args.platform.upper()
     for kind in ["BANNER", "REWARD"]:
         key = f"ADMOB_{platform}_{kind}"

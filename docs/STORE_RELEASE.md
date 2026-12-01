@@ -18,7 +18,8 @@
 - `flutter build appbundle --release` 실행 후 내부 테스트 트랙에서 확인.
 
 ## 광고
-- Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release: 실제 ID가 있는 광고 형식만 요청. 광고가 없거나 거절되어도 오프라인 게임 가능.
+- Debug/Profile: Google 공식 테스트 App/광고 단위 ID. Release 기본값: 실제 광고 단위 및 UMP 동의 처리. 광고가 없거나 거절되어도 오프라인 게임 가능.
+- Release 테스트: flutter run --release --dart-define=ADMOB_TEST_MODE=true. 배너/보상형은 공식 샘플 광고 단위, 설정의 개발용 광고 테스트 메뉴 표시. 네이티브 App ID는 기존 Release ID 유지. 스토어 제출 빌드에는 테스트 플래그를 생략하거나 false 사용.
 - AdMob Console에서 플랫폼별 App ID, banner 및 동의 메시지 등록. rewarded unit은 보상형 광고가 필요한 경우 추가.
 - Android: 실제 앱 ID는 android/app/build.gradle.kts, 배너/보상형 ID는 AdService의 Release 기본값에 반영. ORG_GRADLE_PROJECT_ADMOB_APP_ID로 앱 ID를 덮어쓸 수 있음.
 - iOS: 실제 앱 ID는 ios/Flutter/Release.xcconfig, 배너/보상형 ID는 AdService의 Release 기본값에 반영. 기존 AdsRelease.local.xcconfig로 앱 ID를 덮어쓸 수 있음. Xcode 기본 Run은 Debug.
