@@ -1,0 +1,5 @@
+<appwidget-provider xmlns:android="http://schemas.android.com/apk/res/android"
+    android:minWidth="220dp" android:minHeight="260dp"
+    android:initialLayout="@layout/sudoku_widget"
+    android:resizeMode="horizontal|vertical" android:minResizeWidth="220dp" android:minResizeHeight="260dp"
+    android:updatePeriodMillis="1800000" android:widgetCategory="home_screen" />

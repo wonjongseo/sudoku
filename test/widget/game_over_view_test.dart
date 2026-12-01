@@ -21,6 +21,18 @@ class _ResultStore extends LocalStore {
   Future<GameState?> loadGame() async => saved;
 
   @override
+  Future<Map<String, GameState>> loadSlots() async {
+    final active = await loadGame();
+    return active != null && active.status == 'playing'
+        ? {LocalStore.slotFor(active): active}
+        : {};
+  }
+
+  @override
+  Future<bool> microSolved(String day) async => false;
+
+
+  @override
   Future<void> saveGame(GameState state) async {
     saved = state;
   }

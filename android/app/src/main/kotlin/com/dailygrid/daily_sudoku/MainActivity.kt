@@ -1,5 +1,100 @@
 package com.dailygrid.daily_sudoku
 
+import android.Manifest
+import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
+import android.net.Uri
+import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
+import io.flutter.embedding.engine.FlutterEngine
+import io.flutter.plugin.common.MethodChannel
+import org.json.JSONObject
 
-class MainActivity : FlutterActivity()
+class MainActivity : FlutterActivity() {
+    private var surfaceChannel: MethodChannel? = null
+    private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
+
+    override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
+        super.configureFlutterEngine(flutterEngine)
+        surfaceChannel = MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "daily_sudoku/surface")
+        surfaceChannel?.setMethodCallHandler { call, result ->
+            when (call.method) {
+                "publish" -> {
+                    val data = call.arguments as? Map<*, *>
+                    if (data == null) result.error("invalid", "Invalid snapshot", null)
+                    else { NativeSurfaces.publish(this, data); result.success(null) }
+                }
+                "takeAction" -> result.success(NativeSurfaces.take(this))
+                "setReminder" -> {
+                    val minutes = call.arguments as? Int
+                    if (minutes == null) result.success(DailyReminder.configure(this, null))
+                    else if (minutes !in 0..1439 || reminderRequest != null) result.success(false)
+                    else if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        reminderRequest = Pair(minutes, result)
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 318)
+                    } else result.success(DailyReminder.configure(this, minutes))
+                }
+                else -> result.notImplemented()
+            }
+        }
+        acceptIntent(intent)
+        DailyReminder.reschedule(this)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 318) {
+            val request = reminderRequest ?: return
+            reminderRequest = null
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            request.second.success(granted && DailyReminder.configure(this, request.first))
+        }
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        setIntent(intent)
+        acceptIntent(intent)
+    }
+
+    private fun acceptIntent(intent: Intent?) {
+        if (intent == null) return
+        if (intent.action == Intent.ACTION_SEND && intent.type?.startsWith("image/") == true) {
+            @Suppress("DEPRECATION")
+            val uri = intent.getParcelableExtra<Uri>(Intent.EXTRA_STREAM)
+            setIntent(Intent(this, MainActivity::class.java))
+            if (uri != null) SharedImage.recognize(applicationContext, uri) { candidate ->
+                runOnUiThread {
+                    if (candidate != null) {
+                        NativeSurfaces.enqueue(applicationContext, JSONObject().put("route", "import").put("payload", candidate))
+                        surfaceChannel?.invokeMethod("actionsReady", null)
+                    } else {
+                        Toast.makeText(applicationContext, "No readable Sudoku found. Try a clear QR image.", Toast.LENGTH_LONG).show()
+                    }
+                }
+            }
+            return
+        }
+        val action = when (intent.action) {
+            NativeSurfaces.ACTION_ROUTE -> {
+                val route = intent.getStringExtra("route") ?: intent.data?.lastPathSegment
+                if (route != null && route in NativeSurfaces.routes) JSONObject().put("route", route) else null
+            }
+            Intent.ACTION_SEND -> {
+                val text = intent.getCharSequenceExtra(Intent.EXTRA_TEXT)?.toString()
+                if (intent.type == "text/plain" && text != null && text.length <= 4096) {
+                    JSONObject().put("route", "import").put("payload", text)
+                } else null
+            }
+            else -> null
+        }
+        if (action != null) {
+            NativeSurfaces.enqueue(this, action)
+            // Prevent the current Activity instance from consuming the same launch twice.
+            setIntent(Intent(this, MainActivity::class.java))
+            surfaceChannel?.invokeMethod("actionsReady", null)
+        }
+    }
+}

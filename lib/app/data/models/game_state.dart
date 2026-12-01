@@ -17,6 +17,7 @@ class GameState {
     required this.status,
     required this.startedAt,
     this.dailyDate,
+    this.origin,
     this.selected = 40,
     this.noteMode = false,
     this.bonusHints = 0,
@@ -42,6 +43,8 @@ class GameState {
   String status;
   DateTime startedAt;
   String? dailyDate;
+  // Null for older records where import/practice provenance was unavailable.
+  String? origin;
   int selected, bonusHints;
   bool noteMode, paused;
   // Null only for games saved by older versions. Resolve from legacy settings.
@@ -113,6 +116,7 @@ class GameState {
     'bonusHints': bonusHints,
     'paused': paused,
     'practiceMode': practiceMode,
+    'origin': origin,
     'excluded': excluded,
     'solution': solution,
     'board': board,
@@ -136,6 +140,7 @@ class GameState {
     bonusHints: (json['bonusHints'] as int? ?? 0).clamp(0, 1 << 30),
     paused: json['paused'] as bool? ?? false,
     practiceMode: json['practiceMode'] as bool?,
+    origin: json['origin'] as String?,
     excluded: (json['excluded'] as List?)
         ?.map((e) => List<int>.from(e as List))
         .toList(),

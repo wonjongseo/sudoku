@@ -1,10 +1,10 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.1
+- 문서 버전: 1.3
 - 최종 갱신: 2026-12-01 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
-- 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 제안 상태
+- 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
 - 프로젝트: [wonjongseo/sudoku](https://github.com/wonjongseo/sudoku)
 - 기준 코드: `main` / [`e5a7febe` (ffff)](https://github.com/wonjongseo/sudoku/commit/e5a7febe6ad84d6d686de3fd4344689530bf28a9)
 - 기준 앱 버전: `1.1.1+3` (`pubspec.yaml`)
@@ -52,7 +52,7 @@
 |---|---|
 | 프레임워크 | Flutter / Dart / GetX (`get ^4.7.2`) |
 | SDK | Dart `^3.10.8`; 출시 문서의 호환 Flutter 기준 및 실제 설치 버전 확인 |
-| 데이터 | `sqflite ^2.4.2`, SQLite v2, 기존 SharedPreferences 마이그레이션 |
+| 데이터 | `sqflite ^2.4.2`, SQLite v3, 기존 SharedPreferences 마이그레이션 |
 | 광고 | `google_mobile_ads 6.0.0`, AdMob 배너/보상형, UMP 동의 |
 | 결제 | `in_app_purchase ^3.2.3`, 선택형 소비성 후원 |
 | 공유/QR | `share_plus ^12.0.0`, `qr_flutter 4.1.0`, `mobile_scanner 7.0.1` |
@@ -173,8 +173,8 @@
 | 최상 | Expert | 27 | 54 | 100–2000 |
 
 - 난이도는 단서 수만으로 정하지 않는다. 실제 풀이 후보 제거·논리 기술의 누적 점수를 사용한다.
-- 현행 점수: Naked Single +1, Hidden Single +3, Locked Candidates +8, Naked Pair +12, Hidden Pair +16. X-Wing(+30), XY-Wing(+40)은 점수 체계에 정의되어 있으나 현 기준 자료에서 완전한 탐지·설명 구현으로 인정하지 않는다.
-- 현행 엔진의 논리 풀이 막힘에 대한 +1000 페널티가 존재한다. 따라서 Expert의 높은 점수가 곧 고급 논리만으로 풀 수 있는 인간적 난이도를 보장하지는 않는다.
+- 현행 점수: Naked Single +1, Hidden Single +3, Locked Candidates +8, Naked Pair +12, Hidden Pair +16. X-Wing(+30), XY-Wing(+40) 탐지·설명은 최신 main의 human_difficulty.dart 및 엔진에 구현되어 있다.
+- 기존 UTC 데일리 생성은 호환성을 위해 기존 알고리즘·점수 체계를 유지한다. 일반 게임은 별도 인간 논리 분석기 및 검증된 퍼즐 은행을 사용해 고급 단계, 독립된 논리 병목, 남은 빈칸, 해결 가능성을 검증한다. 실제 이용자 체감 평가는 여전히 필요하다.
 - `상`이 실제 이용자에게 지나치게 쉬웠다는 피드백을 반영해, 기술 사용 여부와 실제 풀이 시간·유저 체감으로 난이도를 재검증한다. 필요 시 최소 필수 고급 기술과 추측 필요 여부를 별도로 분류한다.
 - 기존 README의 순수 Dart 검증 기록: 난이도별 100개씩 총 400개, 추가 제한 생성 96개에서 목표 점수·단서·유일해 등 검증. 본 문서 작성 중 재실행하지 않았다.
 
@@ -194,7 +194,7 @@
 - 일반 게임의 기록은 데일리 기록으로 자동 추정하거나 변환하지 않는다. `dailyDate`가 존재하는 성공 기록만 해당 날짜 완료로 인정한다.
 - 한 날짜에 실패 후 재성공하면 성공이 우선한다. 같은 날짜의 성공을 중복 집계하지 않는다.
 - 연속 성공 일수는 오늘(오늘 미완료라면 어제)부터 연속한 UTC 성공 날짜를 세는 현행 로직을 기준으로 한다. 과거 날짜를 나중에 풀어 빈 날짜를 메우면 현행 로직상 streak에 포함될 수 있다. 엄격한 당일 출석과 구분할지는 신규 요구에서 결정한다.
-- 현행은 하나의 진행 중인 게임 슬롯을 사용하므로 데일리로 진입 시 다른 미완료 일반 게임의 교체 확인을 받는다. 별도 슬롯은 추가 기능으로 제안한다.
+- 일반 게임 한 슬롯과 UTC 날짜별 데일리 슬롯을 별도로 보존한다. 오늘/과거 데일리로 전환할 때 다른 진행을 삭제하지 않으며 일반 새 게임/가져오기만 기존 일반 슬롯 교체를 확인한다. 기존 활성 상태 및 기록은 비파괴 마이그레이션한다.
 
 수락 조건: UTC 자정 전후 및 앱 포그라운드 복귀, 기기 시간대 변경, 이전 날짜 재시도, 오늘 완료 상태, 일반 게임과 데일리 구분, 데이터 이관 검증. 기록/홈 상태는 같은 날짜를 참조한다.
 
@@ -238,7 +238,7 @@
 - 게임 진행: 단서·정답·보드·메모·제외 후보·난이도/점수·시작 시각·경과 시간·오답/힌트/보상·선택 셀·메모 모드·일시정지·연습 상태·Undo/Redo·조작 이력·데일리 날짜.
 - 기록: 완료 시각, 난이도, 소요 시간, 성공 여부, 힌트, 오답, 데일리 식별자 및 유효한 리플레이 데이터 등.
 - 설정: 언어·테마·보드 색·햅틱·타이머·강조·자동메모·연습 설정 등.
-- SQLite v2 업그레이드와 SharedPreferences 1차 이관은 비파괴적으로 수행하며 이관 원본은 복구용으로 보존한다.
+- SQLite v3 업그레이드와 SharedPreferences 1차 이관은 비파괴적으로 수행하며 이관 원본은 복구용으로 보존한다.
 - 자동저장: 입력/메모/설정/게임 전환, 일시정지·백그라운드·앱 종료 후 가능한 범위에서 일관된 상태 복구. 쓰기 순서 직렬화.
 - 현재 계정/클라우드 동기화 없음. 앱 삭제·기기 변경 시 데이터 이전이 보장되지 않는다. 명시적 파일 백업/복원은 신규 제안이다.
 
@@ -313,7 +313,7 @@ flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
 - [ ] 원어민 문구 감수, 앱명·아이콘·스토어 설명·스크린샷·지역/가격 결정.
 - [ ] `tool/check_release.py` 검사 및 실제 서명·스토어 내부 테스트; 검사 통과가 광고 ID 소유권이나 심사 승인 보장은 아님.
 
-## 13. 제품 개선 로드맵 (제안, 미구현)
+## 13. 제품 개선 로드맵 (제안 및 일부 구현; §21 참조)
 
 목표는 다운로드 수뿐 아니라 첫 게임 완료율, 다음 날 재방문, 주간 이용 횟수, 장기 만족도를 높이는 것이다. 서버 없이 가능한 기능부터 구현한다. 아래의 기대 효과와 난이도는 정성적 가설이며 실제 효과는 출시 후 검증한다.
 
@@ -474,13 +474,13 @@ flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
 
 확정 필요: 출시 앱명/스토어 문구, 초기 자동메모 기본값, 후원 가격, 운영자/정책 URL, 데일리 날짜 전환 UX 및 엄격한 당일 연속일 집계 여부, Expert 필수 논리 기술 요구, 신규 로드맵 승인 순서. 네이티브 확장 타깃 범위·승인 순서·배포용 OS 조건, 시스템 계정 기반 선택 기능을 도입할지 여부도 결정한다. 이번 변경은 사양 및 개발 문서만 갱신하며 앱 소스나 빌드 구성을 변경하지 않는다.
 
-## 19. OS 네이티브 확장 사양 / Phase 5–8 (신규 제안)
+## 19. OS 네이티브 확장 사양 / Phase 5–8 (목표 사양; 현재 상태 §21 참조)
 
 ### 19.1 목표 및 현재 기반
 
 스도쿠를 단일 Flutter 앱의 화면에 국한하지 않고, 이용자가 이미 이용 중인 시스템 화면에서 빠르게 접근하고 짧은 논리 퍼즐을 즐길 수 있게 한다. 기본 앱(9×9)은 계속 중심 제품이며, 추가 화면과 미니 퍼즐이 기존 기록/정답/힌트 정책을 깨뜨리지 않도록 분리한다.
 
-- 기준 iOS Xcode 프로젝트에는 Runner 및 RunnerTests 네이티브 타깃이 있고 설정상 iOS deployment target은 13.0이다. Android는 단일 `:app` 애플리케이션 모듈, `minSdk = maxOf(23, flutter.minSdkVersion)`이다. 새로운 Target/서비스의 추가는 아직 하지 않았다.
+- 기준 iOS Xcode 프로젝트에는 Runner 및 RunnerTests 네이티브 타깃이 있고 설정상 iOS deployment target은 13.0이다. Android는 단일 `:app` 애플리케이션 모듈, `minSdk = maxOf(23, flutter.minSdkVersion)`이다. 이 문장은 로드맵 작성 당시 기준이다. 구현 브랜치에서는 Runner에 SudokuWidget/SudokuShare와 선택 빌드 대상 SudokuWatch를 추가하고 Android :wear 모듈을 추가했다. 현재 반영 범위는 §21을 기준으로 한다.
 - Flutter/GetX의 공통 UI, 순수 Dart 엔진, 로컬 DB는 유지한다. OS가 직접 렌더링하는 시스템 표면은 Swift/SwiftUI 또는 Kotlin/Android UI로 필요한 부분만 구현한다.
 - 현 지원 기기의 일반 앱 호환성을 유지하고, 각 기능의 최소 OS·SDK/라이브러리 요구사항은 작업 직전 확인하여 개별 availability gate/deployment 설정을 적용한다. 기능 미지원이 일반 앱 실행 실패로 이어지면 안 된다.
 - 플랫폼 자체의 계정·페어링·시스템 백업 조건은 해당 기능에 한해 적용할 수 있지만, 자체 서버·회원가입/경쟁·실시간 대전 없음이라는 기본 방향을 유지한다.
@@ -586,3 +586,72 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 |---|---|---|
 | 1.0 | 2026-12-01 | 기존 대화·현행 코드·Phase 5~8 성장 로드맵 통합 (PRODUCT_SPECIFICATION.md) |
 | 1.1 | 2026-12-01 | SPEC.md로 단일화, 플랫폼 기능 NAT-01~10 제안·우선순위·수락 조건 및 협업 규칙 추가. 앱 구현은 변경하지 않음 |
+
+
+| 1.2 | 2026-12-01 | 일반/날짜별 데일리 보존, 학습/한 칸 퀴즈, iOS 위젯·단축어·공유 확장·선택 워치 타깃, Android 위젯·단축어·공유·Wear 모듈, 키보드. 구현/검증/보류를 §21에 명시 |
+
+| 1.3 | 2026-12-01 | 데일리 로컬 알림, 9×9 빠른 게임, 목표/업적, 기록 필터 및 결과 이미지 공유 추가; §22 참조 |
+
+## 21. 네이티브 성장 기능 1차 통합 (2026-12-01)
+
+작업 브랜치: `feat/sudoku-native-growth-suite`. 아래 **코드 반영**은 소스와 프로젝트 설정이 추가되었다는 의미이며 플랫폼별 실행/배포 검증 완료를 의미하지 않는다. 기존 Flutter 게임, 광고 ID/테스트 모드, 후원, 기록의 의미를 유지한다.
+
+| ID | 구현한 범위 | 추가 수락/미구현 |
+|---|---|---|
+| RET-01 / NAT-01 | SQLite v3의 normal 및 daily:YYYY-MM-DD 진행 슬롯, 기존 active 호환 데이터, 종료 슬롯만 제거, 공통 MethodChannel 및 네이티브 액션 큐 | 앱 종료/교체/기존 DB의 실기기 이관 검증, 액션 소비 중 프로세스 종료 시 재전달 보장 개선 |
+| RET-02 | 홈 데일리 상태와 streak 배지 표시 | 주간 성취 전용 카드·목표 |
+| RET-04 | 최신 main의 인간 논리 분류/X-Wing/XY-Wing 사용, 데일리 기존 생성 유지 | 실제 이용자 난이도 체감/소요 시간 검증 |
+| LEARN-01/03 | 학습 화면: 4개 난이도의 검증된 로컬 퍼즐, 현재 논리 단계·관련 셀·후보 제거 강조, 단계 적용, 다시 시작 | 기술별 퀴즈, 맞춤 추천, 오답에 따른 지도, 가이드 완결 |
+| RET-03, MODE-01 | 현지 시간 선택형 데일리 로컬 알림, 별도 55단서 9×9 빠른 게임 슬롯 | 알림 권한/예약/재진입, 기기별 생성 시간 검증 |
+| RET-05, LEARN-02/04 | 학습 접근 경로 및 입문 퍼즐 제공 | 첫 실행 온보딩 전체, 기술별 연습/추천 |
+| NAT-02 | iOS 16+ home WidgetKit small/medium/large, iOS 16+ App Shortcuts, Android RemoteViews 홈 위젯 및 정적 런처 단축어 | 주간 성취 위젯, 진행률 시각화, 위젯 크기별 세부 디자인·전체 언어 번역 |
+| NAT-03 | 앱 및 지원 위젯에서 4×4 빈칸 하나를 1~4 선택, UTC 날짜 고정, 앱 미실행 중 단독 판정, 날짜별 완료 병합, 9×9 기록/힌트/광고와 분리 | iOS 버튼은 iOS 17+, 이전에는 앱 열기; 여러 프로세스 동시 터치/날짜 경계 실기기 검증 |
+| NAT-04 | iOS Share Extension (텍스트, Vision QR 및 OCR), Android ACTION_SEND (텍스트, 공유 이미지, 번들 ML Kit QR/텍스트), 사용자가 앱에서 수정 후 기존 유일해 검사, 기존 일반 슬롯 교체 확인 | 퍼즐 사진 영역 자동 검출 및 81칸 위치 복원은 미구현: 인식된 원문을 수정하며 비어 있는 칸에 0을 넣어야 함; 이미지 회전/손글씨/권한 검증 |
+| NAT-05 | iOS accessory circular/rectangular/inline 잠금화면 위젯과 데일리 진입, App Shortcuts 사용자 지정 Action Button 경로 | 제어 센터 전용 Control Widget, Android 잠금화면 호스트 및 Quick Settings은 미구현/검토 대상 |
+| NAT-06 | watchOS 9+ SwiftUI 선택 타깃 SudokuWatch 및 별도 공유 scheme, WatchConnectivity 완료 전달; Android Wear `:wear` 네이티브 앱, UTC 4×4 미니 문제, Data Layer 완료 동기화 | iOS Runner에 Watch 앱 자동 embed는 하지 않음: 실기기 서명 및 배포 검증 전 선택 타깃. Complication/Smart Stack/Tile 미구현. Wear 실기기 페어링·동일 패키지/서명 조건 확인 |
+| NAT-07 | 기존 대화면 가로 보드/도구 배치 유지, 방향키·1~9·Delete/Backspace·Ctrl/Cmd+Z/Y 및 Shift+Z 키 조작 | 폴더블/다중 창·마우스/대형 글꼴, Mac/Chromebook 배포 검증 |
+| ENG-01~03, SHARE-02 | 월간/최근 7일 진행·선택 가능한 주간 목표, 로컬 업적, 출처/난이도/무오답/무힌트 필터, 결과 PNG 공유 | 기간별 상세 그래프·월간 완주 전용 배지·달력 이미지 공유 |
+| ENG-04, DATA-02 및 NAT-08~10 | 기존 기록/통계·공유 기능 유지 | 재도전 즐겨찾기, 파일 백업, Live Activity, App Clip, 게임 서비스, TV/visionOS 등은 구현하지 않음; 별도 결정 및 검증 |
+
+### 21.1 데이터 계약과 동작
+
+- SQLite key: `slot:normal`, `slot:quick`, `slot:daily:YYYY-MM-DD`, `micro:YYYY-MM-DD`. SQLite v3는 v1/v2 기존 데이터 및 마지막 활성 포인터 `active`를 보존하고 진행 중 상태를 슬롯에 최초 1회 복사한다. 종료 시 결과/기록/해당 슬롯 제거를 같은 트랜잭션으로 수행.
+- MethodChannel: `daily_sudoku/surface`; native → Flutter `actionsReady`; Flutter → native `publish`, `takeAction`. 허용 route: home, daily, resumeNormal, records, academy, micro, microAnswer, import. iOS URI: `daily-sudoku://route/<route>`; Android 명시 Intent + allowlist. 데이터 로드/모달/진행 중인 생성/힌트/종료 처리 이후 안전한 시점에 소비. 임의 URL 실행 없음.
+- Snapshot v1: 날짜, 오늘 상태, streak, 일반/오늘 데일리 유무, 일반 채운 칸 수, 지난 7일 완료 여부, 미니 문제/정답/완료. 9×9 전체 보드/정답/구매 정보는 내보내지 않는다. Flutter DB가 기록의 기준이며 native snapshot은 복제 캐시다. 날짜가 오래된 상태는 최신처럼 표시하지 않는다.
+- 미니 퀴즈 규칙 v1: UTC epoch day를 기준으로 4×4 Latin Sudoku 패턴에 2×2 상자 규칙을 적용하고 날짜당 한 칸을 비움. 1~4 정답만 선택. 성공한 날짜를 하나의 key로 합쳐 기기 중복 수신을 막고 늦게 수신한 유효 날짜도 기록한다. 일반·데일리 결과·streak에는 영향 없음.
+- 외부 입력 길이 최대 4096자. 이미지 20 MiB 및 최대 약 2048px 샘플링, 선택한 공유 이미지로 한정. QR을 우선하고 OCR 텍스트를 편집 화면에 제공. 원본을 별도 저장/서버 업로드하지 않음. SDK1 또는 81자리(0/점은 빈칸)를 기존 유일해 검증으로 확인 후 적용.
+- 앱 학습 화면은 한국어/영어/일본어 신규 라벨 및 타 언어 영어 fallback, 기술 설명은 기존 번역 사용. 네이티브 위젯/워치의 신규 문구는 영어를 기본으로 하며 Android shortcut은 한국어/일본어 추가. 나머지 언어 번역/동적 타입/접근성은 정식 출시 전 확인.
+- 미니 퀴즈 및 확장에는 광고/후원 SDK를 넣지 않는다. Wear에 Play Services Data Layer 의존성과 Android 폰에 ML Kit 번들 모델 추가로 앱 설치 크기가 달라질 수 있다. 실제 iOS/Android AdMob app ID와 기존 광고 테스트 플래그는 그대로 유지.
+
+### 21.2 플랫폼 설정 및 직접 검증
+
+**iOS:** Xcode에서 Runner.xcworkspace를 연다. Team의 Apple Developer 포털에서 App Group `group.com.dailygrid.dailySudoku` 등록 및 Runner, SudokuWidget, SudokuShare ID에 App Groups 연결과 자동 서명/프로비저닝 활성화가 필요하다. Bundle IDs: `com.dailygrid.dailySudoku`, `com.dailygrid.dailySudoku.SudokuWidget`, `com.dailygrid.dailySudoku.SudokuShare`, 선택 타깃 `com.dailygrid.dailySudoku.watchkitapp`. Runner에 Widget/Share extension 내장, 새 확장 deployment target 각각 16.0/14.0. Runner 기존 최소 OS는 유지. Watch scheme 별도 선택 후 페어링 실기기에서 빌드·설치·전달 검증 및 정식 embed/Archive 설정과 아이콘 구성 필요.
+
+**Android:** :app의 기존 Android app ID/서명 구성 유지. :wear 별도 앱 모듈, 동일 패키지 `com.dailygrid.daily_sudoku`, 동일 인증서, versionCode 100003 (폰과 분리; 배포 전 Play 버전 정책 검증), 최소 API 26, compile SDK 36. Wear 독립 빌드/설치 후 paired Android와 Data Layer 테스트. Google Play Services 미지원 시 워치 로컬 완료는 유지.
+
+**검증 명령 (개발자 환경에서 실행 필요):**
+
+```bash
+flutter pub get
+dart format lib test
+flutter analyze
+flutter test
+flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
+cd android && ./gradlew :wear:assembleDebug && cd ..
+# macOS/Xcode: bundle signing 준비 후
+flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
+```
+
+이번 작업 환경에는 Flutter/Dart/Xcode/Android SDK가 설치되어 있지 않고 SDK 다운로드가 제한되어 테스트 실행 및 정식 아카이브를 하지 못했다. 새 테스트는 slot 저장·이관·종료 분리, UTC 미니 문제의 행/열/2×2, SDK1 외부 숫자 파싱, 달력 슬롯 이동을 검증하도록 추가했다. XML/plist 구문 및 PBX 참조·git diff 정적 점검은 별도 수행했다. 실제 빌드/실기기 검증 전 출시 성공이라고 표시하지 않는다.
+
+
+## 22. 재방문/기록 강화 (2026-12-01, 코드 반영)
+
+- RET-03: 앱 설정의 데일리 알림 스위치로만 권한 요청. 로컬 시간 선택/변경/끄기, 알림 클릭은 오늘의 데일리 route. Android는 정확 알람 권한을 요구하지 않는 inexact AlarmManager 예약, 현재 UTC 완료 상태인 경우 알림 생략, 현지 날짜당 중복 제한, 재부팅/시간대 변경 재예약. iOS는 최대 14일 이동 예약 창을 사용하며 실행 및 상태 변경마다 갱신, 완료된 UTC 날짜의 알림 생략. 14일 이상 미실행, 권한 철회, OS 배터리 제한에 따른 누락/지연 가능. 알림은 원격 서버/추적 없이 사용자 요청으로만 예약한다.
+- MODE-01: 홈 우측 추가 퍼즐 메뉴의 빠른 스도쿠, 55개 단서를 가진 9×9 유일해 엔진 생성, 타이머 강제 시간초과 없음. `slot:quick`이 일반 및 데일리 저장과 독립하며 완료 후 다음 문제 생성. 4×4 한 칸 퀴즈와 별개. 기록 `origin`을 quick/normal/import/daily로 구분하고 신규 완료의 practiceMode도 기록한다. 기존 출처가 없는 기록은 유실 없이 legacy로 처리하며 기존 가져오기/연습 여부를 추측하지 않는다.
+- ENG-01: 기존 데일리 결과에서 이번 달 완료 수/월간 일수 및 최근 연속 7일 중 완료 수 표시. 사용자 주간 목표 3/5/7일 선택(기본 3); 언제든 변경 가능. 완료된 날짜는 중복 집계하지 않는다.
+- ENG-02: 첫 승리, 무오답, 무힌트, 3일/7일 연속, 최상 승리의 로컬 배지. 연속 배지는 과거 최장 연속 기록으로 유지. 신규 quick/import/practice는 일반 업적에서 제외. 과거 기록에 출처가 없는 경우 기존 일반 결과로 표시한다.
+- ENG-03: 기록/통계 화면의 클래식(빠른 게임 제외, 기본), 전체, 데일리, 일반/legacy, 빠른 게임, 가져오기, 연습, 무오답, 무힌트, 난이도별 필터. 데일리 streak/달력과 업적 기준은 전체 기록으로 유지. 기록 필터는 이미 저장된 결과를 변경하지 않는다. 기존 전체 기록/통계는 전체 필터에서 확인 가능하며 legacy 기록의 출처를 추정하지 않는다.
+- SHARE-02: 결과 화면의 공유를 720×440 PNG 카드(앱명, 완료/난이도, 시간, 오답, 힌트) 및 기존 텍스트 공유로 확장. 이미지 인코딩 실패 시 텍스트 공유. 정답·게임판·개인 식별자 없음. 달력 이미지 및 스토어 링크는 아직 미구현.
+
+검증: 신규 growth_progress 테스트 추가(중복 성공, 월간, 기록 분류, 최장 연속). 알림/공유/빠른 게임/업적을 실기기에서 실행해야 하며 코드 반영만을 의미한다. 특히 iOS 알림 클릭/foreground 전달 및 Android 재부팅/권한 거부/배터리 제한, 기존 기록 출처 이관, 작은 화면 접근성을 검증한다.

@@ -47,7 +47,7 @@
 
 자세한 체크리스트: docs/STORE_RELEASE.md
 
-## Phase 5~8 — 차기 제품 로드맵 (제안, 미구현)
+## Phase 5~8 — 차기 제품 로드맵 (일부 구현, 검증 대기)
 
 상세 사양·우선순위·플랫폼별 수락 조건은 [SPEC.md](SPEC.md)의 §13 및 §19를 기준으로 한다. 아래는 승인 전 제안 체크리스트이며 기존 Phase 1~4의 검증을 생략하지 않는다.
 
@@ -56,3 +56,19 @@
 - [ ] Phase 7: 월간 성취/통계/공유 카드/백업, NAT-04 외부 공유 메뉴 수신 및 검증.
 - [ ] Phase 8: NAT-05 잠금화면·빠른 제어, NAT-06 watchOS/Wear OS, NAT-07 대화면 확장, 필요 시 NAT-08 선택형 게임 세션 상태. NAT-09~10은 추가 승인 필요.
 - [ ] 각 구현별 실제 OS/기기 가용성, 서명, 네이티브 테스트 및 Flutter 회귀 테스트. 코드·개발 단계 변경과 같은 브랜치에서 SPEC.md 갱신.
+
+
+### 네이티브 성장 묶음 — 코드 반영 내역
+
+- [x] SQLite v3 일반/UTC 날짜별 데일리 저장 슬롯, 비파괴 이관 코드.
+- [x] Flutter 공통 외부 진입 경로 및 최소 상태 스냅샷.
+- [x] iOS WidgetKit + App Shortcuts + 잠금화면 accessory widgets, Android RemoteViews + launcher shortcuts.
+- [x] 학습 화면과 하루 한 칸 4×4 미니 문제, 지원 위젯 직접 답 선택.
+- [x] iOS 공유 확장 및 Android 공유 수신, SDK1/QR 및 OCR 텍스트 편집/검증.
+- [x] watchOS 선택 타깃 / Wear OS 별도 모듈과 미니 결과 전달 코드.
+- [x] 넓은 화면의 외장 키보드 조작.
+- [ ] Flutter analyze/test 및 iOS/Android/Wear 실제 SDK 빌드·서명·실기기 실행; watchOS Runner embed/배포 검증.
+- [x] 선택형 데일리 알림, 별도 빠른 스도쿠, 월간/주간 목표와 업적, 기록 필터 및 결과 이미지 공유 코드.
+- [ ] 기술별 학습/추천, 온보딩 전체, 고급 통계/백업, 재도전 즐겨찾기, OCR 격자 복원, Control Widget·워치 Tile/Complication 등 나머지 요구사항. 실험용 기능은 사양 승인 범위대로 보류.
+
+정확한 현재 범위, 설정, 데이터 계약, 검증 명령은 `SPEC.md` §21을 참조한다. 위 체크는 소스 적용 여부이지 테스트 통과가 아니다.

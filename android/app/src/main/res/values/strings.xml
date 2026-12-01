@@ -1,0 +1,5 @@
+<resources>
+    <string name="shortcut_daily">Daily puzzle</string>
+    <string name="shortcut_resume">Resume puzzle</string>
+    <string name="shortcut_academy">Sudoku academy</string>
+</resources>

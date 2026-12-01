@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -9,6 +10,9 @@ import '../core/app_translations.dart';
 import '../core/enums/difficulty.dart';
 import '../data/models/game_state.dart';
 import '../features/puzzle_features.dart';
+import '../features/native_surfaces.dart';
+import '../features/growth_progress.dart';
+import 'academy_view.dart';
 import '../features/release_tools.dart';
 import '../services/ads/ad_service.dart';
 import '../services/purchases/support_service.dart';
@@ -20,9 +24,12 @@ import 'game_over_view.dart';
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
   final daily = args['daily'] == 1;
+  final quick = args['quick'] == 1;
   final range = difficulty.scoreRange;
   // Keep existing UTC daily puzzles identical across app versions.
-  final puzzle = daily
+  final puzzle = quick
+      ? SudokuEngine.generate(seed: args['seed']!, clues: 55)
+      : daily
       ? SudokuEngine.generate(
           seed: args['seed']!,
           clues: difficulty.clues,
@@ -36,7 +43,7 @@ Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   return {
     'puzzle': puzzle,
     'solution': SudokuEngine.solveCopy(puzzle),
-    'logicScore': daily
+    'logicScore': daily || quick
         ? SudokuEngine.rateDifficulty(puzzle)
         : SudokuDifficultyGenerator.analyze(puzzle).score,
   };
@@ -88,8 +95,17 @@ class _AppShellState extends State<AppShell>
       !_hintBusy &&
       !_finishing &&
       !generating &&
+      !_switching &&
       game?.status == 'playing';
   GameState? game;
+  final Map<String, GameState> _slots = {};
+  bool _switching = false;
+  bool _readingActions = false;
+  bool _actionPending = true;
+  final _surface = NativeSurfaces();
+  bool get _busy => loading || generating || _modal || _hintBusy ||
+      _finishing || _pendingFinish || _switching;
+
   bool loading = true,
       generating = false,
       noteMode = false,
@@ -101,6 +117,9 @@ class _AppShellState extends State<AppShell>
       hapticsEnabled = true,
       paused = false;
   int selected = 40, tab = 0;
+  int? _reminderMinutes;
+  int _weeklyGoal = 3;
+  String _recordFilter = 'classic';
   Timer? timer;
   String language = 'system';
   ThemeMode selectedTheme = ThemeMode.system;
@@ -148,6 +167,10 @@ class _AppShellState extends State<AppShell>
       }
     });
     ads.addListener(_adsChanged);
+    _surface.listen(() {
+      _actionPending = true;
+      unawaited(_drainActions());
+    });
     _restore();
     timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted || !_foreground) return;
@@ -157,6 +180,8 @@ class _AppShellState extends State<AppShell>
         game!.elapsedSeconds++;
         if (game!.elapsedSeconds % 5 == 0) _save();
       }
+      if (dateChanged) unawaited(_publishSurface());
+      if (!_busy) unawaited(_drainActions());
       if (dateChanged || playing) setState(() {});
     });
   }
@@ -165,6 +190,7 @@ class _AppShellState extends State<AppShell>
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     timer?.cancel();
+    _surface.dispose();
     _mistakeNoticeTimer?.cancel();
     _mistakeHapticTimer?.cancel();
     _mistakeAnimation.dispose();
@@ -189,21 +215,24 @@ class _AppShellState extends State<AppShell>
     if (_foreground) {
       if (_refreshDailyDate() && mounted) setState(() {});
       unawaited(ads.resume());
+      _actionPending = true;
+      unawaited(_publishSurface());
+      unawaited(_drainActions());
     }
   }
 
   Future<void> _restore() async {
     try {
       _loadError = null;
-      undo.clear();
-      redo.clear();
-      game = await store.loadGame();
-      if (game != null) {
-        undo.addAll(game!.undoStack.map((e) => Map<String, Object?>.from(e)));
-        redo.addAll(game!.redoStack.map((e) => Map<String, Object?>.from(e)));
-        selected = game!.selected;
-        noteMode = game!.noteMode;
-        paused = game!.paused;
+      final last = await store.loadGame();
+      _slots
+        ..clear()
+        ..addAll(await store.loadSlots());
+      if (last != null && last.status == 'playing') {
+        _slots.putIfAbsent(LocalStore.slotFor(last), () => last);
+        _adopt(_slots[LocalStore.slotFor(last)]);
+      } else {
+        _adopt(last);
       }
       records = await store.loadRecords();
       final prefs = await Get.find<LocalStore>().loadSettings();
@@ -224,27 +253,182 @@ class _AppShellState extends State<AppShell>
         practice = prefs['practice'] as bool? ?? false;
         colorFriendly = prefs['colorFriendly'] as bool? ?? false;
         hapticsEnabled = prefs['hapticsEnabled'] as bool? ?? true;
+        _reminderMinutes = prefs['reminderMinutes'] as int?;
+        _weeklyGoal = (prefs['weeklyGoal'] as int? ?? 3).clamp(1, 7);
         boardTint = Color(prefs['boardTint'] as int? ?? 0xfff5f7f3);
       }
       // Migrate the per-session rule once; changing settings cannot bypass limits.
-      if (game?.practiceMode == null && game != null) {
-        game!.practiceMode = game!.dailyDate == null && practice;
-        if (game!.status == 'playing') await store.saveGame(game!);
+      for (final slot in _slots.values) {
+        if (slot.practiceMode == null) {
+          slot.practiceMode = slot.dailyDate == null && practice;
+          await store.saveGame(slot);
+        }
       }
     } catch (_) {
       _loadError = 'storageError';
     }
-    if (mounted) setState(() => loading = false);
+    if (mounted) {
+      setState(() => loading = false);
+      unawaited(_publishSurface());
+      unawaited(_drainActions());
+    }
   }
 
-  Future<void> _save() async {
+  void _adopt(GameState? next) {
+    game = next;
+    undo.clear();
+    redo.clear();
+    hintedCells.clear();
+    _clearMistakeFeedback();
+    if (next != null) {
+      undo.addAll(next.undoStack.map((e) => Map<String, Object?>.from(e)));
+      redo.addAll(next.redoStack.map((e) => Map<String, Object?>.from(e)));
+    }
+    selected = next?.selected ?? 40;
+    noteMode = next?.noteMode ?? false;
+    paused = next?.paused ?? false;
+  }
+
+  Future<void> _resumeSlot(String key) async {
+    if (_busy || _slots[key] == null) return;
+    _switching = true;
+    try {
+      if (!await _save() || !mounted) return;
+      setState(() {
+        _adopt(_slots[key]);
+        _showGame = true;
+        tab = 0;
+      });
+      await _save();
+    } finally {
+      if (mounted) setState(() => _switching = false);
+    }
+  }
+
+  Future<void> _publishSurface() async {
+    if (!mounted || loading || _loadError != null) return;
+    final today = utcDay(_dailyToday);
+    final quiz = MicroPuzzle.forDay(_dailyToday);
+    try {
+    await _surface.publish({
+      'schemaVersion': 1,
+      'day': today,
+      'normalFilled': _slots['normal']?.board.where((n) => n != 0).length ?? 0,
+      'weekCompleted': [for (var i = 6; i >= 0; i--) dailyWins(records).contains(utcDay(_dailyToday.subtract(Duration(days: i))))],
+      'dailyStatus': _dayStatus(_dailyToday, dailyOutcomes(records)).name,
+      'streak': dailyStreak(records, now: _dailyNow),
+      'normal': _slots.containsKey('normal'),
+      'daily': _slots.containsKey('daily:$today'),
+      'quiz': quiz.board.join(),
+      'quizAnswer': quiz.answer,
+      'quizDone': await store.microSolved(today),
+    });
+    } catch (_) { /* A surface cache must not interrupt play. */ }
+  }
+
+  Future<void> _drainActions() async {
+    if (!mounted || !_foreground || _busy || _readingActions || !_actionPending || _loadError != null) return;
+    _readingActions = true;
+    try {
+      final action = await _surface.takeAction();
+      if (action == null) {
+        _actionPending = false;
+        return;
+      }
+      if (!mounted) return;
+      switch (action['route']) {
+        case 'daily': await _daily(); break;
+        case 'resumeNormal':
+          if (_slots.containsKey('normal')) {
+            await _resumeSlot('normal');
+          } else {
+            _returnToDifficulty();
+          }
+          break;
+        case 'records':
+          setState(() { tab = 1; _showGame = false; });
+          await _save();
+          break;
+        case 'academy': await _academy(); break;
+        case 'micro': await _micro(); break;
+        case 'microAnswer':
+          final day = action['day'];
+          final date = day is String ? DateTime.tryParse('${day}T00:00:00Z') : null;
+          if (date != null && !date.isAfter(_dailyToday) &&
+              utcDay(date) == day && action['answer'] == MicroPuzzle.forDay(date).answer) {
+            await store.markMicroSolved(utcDay(date));
+            await _publishSurface();
+          }
+          break;
+        case 'import': await _importPuzzle(initial: action['payload'] as String?); break;
+        case 'home': _returnToDifficulty(); break;
+      }
+    } catch (_) {
+      if (mounted) Get.snackbar('appTitle'.tr, 'storageError'.tr);
+    } finally {
+      _readingActions = false;
+    }
+  }
+
+  Future<void> _academy() async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      await Navigator.push<void>(context,
+          MaterialPageRoute(builder: (_) => const AcademyView()));
+    } finally {
+      _modal = false;
+    }
+  }
+
+  Future<void> _quick() async {
+    if (_busy) return;
+    if (_slots.containsKey('quick')) {
+      await _resumeSlot('quick');
+    } else {
+      await _newGame(Difficulty.easy, quick: true);
+    }
+  }
+
+  Future<void> _micro() async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      final quiz = MicroPuzzle.forDay(_dailyToday);
+      final solved = await store.microSolved(quiz.day);
+      if (!mounted) return;
+      await Navigator.push<void>(
+        context,
+        MaterialPageRoute(builder: (_) => MicroQuizView(
+          quiz: quiz,
+          solved: solved,
+          onSolved: () async {
+            try {
+              await store.markMicroSolved(quiz.day);
+              await _publishSurface();
+            } catch (_) {
+              if (mounted) Get.snackbar('appTitle'.tr, 'storageError'.tr);
+            }
+          },
+        )),
+      );
+    } finally {
+      _modal = false;
+    }
+  }
+
+
+  Future<bool> _save() async {
     try {
       final writes = <Future<void>>[];
       if (game != null) {
         game!.selected = selected;
         game!.noteMode = noteMode;
         game!.paused = paused;
-        if (game!.status == 'playing') writes.add(store.saveGame(game!));
+        if (game!.status == 'playing') {
+          _slots[LocalStore.slotFor(game!)] = game!;
+          writes.add(store.saveGame(game!));
+        }
       }
       writes.add(
         store.saveSettings({
@@ -256,12 +440,17 @@ class _AppShellState extends State<AppShell>
           'practice': practice,
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
+          'reminderMinutes': _reminderMinutes,
+          'weeklyGoal': _weeklyGoal,
           'boardTint': boardTint.toARGB32(),
         }),
       );
       await Future.wait(writes);
+      unawaited(_publishSurface());
+      return true;
     } catch (_) {
       if (mounted) Get.snackbar('appTitle'.tr, 'storageError'.tr);
+      return false;
     }
   }
 
@@ -270,8 +459,9 @@ class _AppShellState extends State<AppShell>
     int? seed,
     String? dailyDate,
     List<int>? imported,
+    bool quick = false,
   }) async {
-    if (generating || _finishing || _hintBusy) return;
+    if (generating || _finishing || _hintBusy || _switching) return;
     if (_pendingFinish) {
       await _finish(game!.status == 'complete');
       if (_pendingFinish || !mounted) return;
@@ -283,11 +473,13 @@ class _AppShellState extends State<AppShell>
     final actualSeed = seed ?? DateTime.now().microsecondsSinceEpoch;
     setState(() => generating = true);
     try {
+      if (!await _save() || !mounted) return;
       final generated = imported == null
           ? await compute(_generatePuzzleInBackground, {
               'seed': actualSeed,
               'difficulty': difficulty.index,
               'daily': dailyDate == null ? 0 : 1,
+              'quick': quick ? 1 : 0,
             })
           : <String, Object?>{};
       if (!mounted) return;
@@ -313,6 +505,7 @@ class _AppShellState extends State<AppShell>
         status: 'playing',
         startedAt: DateTime.now().toUtc(),
         dailyDate: dailyDate,
+        origin: quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal',
         practiceMode: dailyDate == null && practice,
       );
       undo.clear();
@@ -351,9 +544,6 @@ class _AppShellState extends State<AppShell>
     return true;
   }
 
-  String? get _activeDailyDate =>
-      game?.status == 'playing' ? game?.dailyDate : null;
-
   String _dailyStatusKey(DailyStatus status) => switch (status) {
     DailyStatus.available => 'dailyAvailable',
     DailyStatus.playing => 'dailyPlaying',
@@ -367,13 +557,13 @@ class _AppShellState extends State<AppShell>
         date,
         today: _dailyToday,
         outcomes: outcomes,
-        activeDate: _activeDailyDate,
+        activeDate: _slots.containsKey('daily:${utcDay(date)}') ? utcDay(date) : null,
       );
 
   Future<void> _daily() => _openDailyDate(dailyUtcDate(_dailyNow));
 
   Future<void> _openDailyDate(DateTime requested) async {
-    if (!mounted || generating || _modal || _hintBusy || _finishing) return;
+    if (!mounted || _busy) return;
     if (_refreshDailyDate()) setState(() {});
     final day = dailyUtcDate(requested);
     final date = utcDay(day);
@@ -384,12 +574,9 @@ class _AppShellState extends State<AppShell>
       return;
     }
     if (status == DailyStatus.playing) {
-      _openSavedGame();
+      await _resumeSlot('daily:$date');
       return;
     }
-    // Keep the existing replacement confirmation; never discard another
-    // unfinished puzzle when the user cancels the calendar action.
-    if (!await _confirmReplace() || !mounted) return;
     if (day.isAfter(dailyUtcDate(_dailyNow))) return;
     await _newGame(
       Difficulty.medium,
@@ -446,8 +633,8 @@ class _AppShellState extends State<AppShell>
   }
 
   Future<bool> _confirmReplace() async {
-    if (generating || _finishing || _hintBusy || _modal) return false;
-    if (game?.status != 'playing') return true;
+    if (_busy) return false;
+    if (!_slots.containsKey('normal')) return true;
     _modal = true;
     try {
       return await Get.dialog<bool>(
@@ -472,9 +659,9 @@ class _AppShellState extends State<AppShell>
     }
   }
 
-  Future<void> _importPuzzle() async {
-    if (_modal || _hintBusy || _finishing || generating) return;
-    var input = '';
+  Future<void> _importPuzzle({String? initial}) async {
+    if (_busy) return;
+    var input = initial ?? '';
     _modal = true;
     String? code;
     try {
@@ -482,10 +669,15 @@ class _AppShellState extends State<AppShell>
         context: context,
         builder: (dialogContext) => AlertDialog(
           title: Text('importCode'.tr),
-          content: TextField(
+          content: TextFormField(
+            initialValue: input,
             onChanged: (value) => input = value,
             maxLines: 3,
-            decoration: InputDecoration(hintText: 'puzzleCode'.tr),
+            decoration: InputDecoration(
+              hintText: 'puzzleCode'.tr,
+              helperText: surfaceLabel(context, 'SDK1 code or 81 digits (0 = blank)', 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)', 'SDK1コードまたは81桁（0 = 空欄）'),
+              helperMaxLines: 2,
+            ),
           ),
           actions: [
             TextButton(
@@ -514,7 +706,7 @@ class _AppShellState extends State<AppShell>
     }
     if (code == null || !mounted) return;
     try {
-      final parsed = await compute(PuzzleCode.decode, code);
+      final parsed = await compute(PuzzleCode.decode, normalizeExternalPuzzle(code));
       if (!mounted || !await _confirmReplace()) return;
       await _newGame(parsed.$2, imported: parsed.$1);
     } catch (_) {
@@ -690,22 +882,8 @@ class _AppShellState extends State<AppShell>
     );
   }
 
-  void _openSavedGame() {
-    if (game?.status != 'playing' ||
-        generating ||
-        _modal ||
-        _hintBusy ||
-        _finishing) {
-      return;
-    }
-    setState(() {
-      tab = 0;
-      _showGame = true;
-    });
-  }
-
   void _returnToDifficulty() {
-    if (generating || _modal || _hintBusy || _finishing || _pendingFinish) {
+    if (_busy) {
       return;
     }
     setState(() {
@@ -820,7 +998,11 @@ class _AppShellState extends State<AppShell>
         return Stack(
           fit: StackFit.expand,
           children: [
-            playArea,
+            Focus(
+              autofocus: true,
+              onKeyEvent: _gameKey,
+              child: playArea,
+            ),
             if (_hasMistakeFeedback && _mistakeNoticeVisible && !paused)
               Positioned(
                 top: 6,
@@ -837,6 +1019,43 @@ class _AppShellState extends State<AppShell>
         );
       },
     );
+  }
+
+  KeyEventResult _gameKey(FocusNode node, KeyEvent event) {
+    if (event is! KeyDownEvent || !_canPlay) return KeyEventResult.ignored;
+    final key = event.logicalKey;
+    final nav = HardwareKeyboard.instance;
+    if (nav.isControlPressed || nav.isMetaPressed) {
+      if (key == LogicalKeyboardKey.keyZ) {
+        unawaited(nav.isShiftPressed ? _redo() : _undo());
+        return KeyEventResult.handled;
+      }
+      if (key == LogicalKeyboardKey.keyY) {
+        unawaited(_redo());
+        return KeyEventResult.handled;
+      }
+      return KeyEventResult.ignored;
+    }
+    final digit = int.tryParse(event.character ?? '');
+    if (digit != null && digit >= 1 && digit <= 9) {
+      unawaited(_input(digit));
+      return KeyEventResult.handled;
+    }
+    if (key == LogicalKeyboardKey.backspace || key == LogicalKeyboardKey.delete) {
+      unawaited(_erase());
+      return KeyEventResult.handled;
+    }
+    final next = switch (key) {
+      LogicalKeyboardKey.arrowLeft => selected % 9 > 0 ? selected - 1 : selected,
+      LogicalKeyboardKey.arrowRight => selected % 9 < 8 ? selected + 1 : selected,
+      LogicalKeyboardKey.arrowUp => selected >= 9 ? selected - 9 : selected,
+      LogicalKeyboardKey.arrowDown => selected < 72 ? selected + 9 : selected,
+      _ => -1,
+    };
+    if (next < 0) return KeyEventResult.ignored;
+    setState(() => selected = next);
+    unawaited(_save());
+    return KeyEventResult.handled;
   }
 
   /// Four statistics always share one row, even on compact phones.
@@ -1000,7 +1219,9 @@ class _AppShellState extends State<AppShell>
       DailyStatus.failed => '${'daily'.tr} · ${'retry'.tr}',
       _ => 'daily'.tr,
     };
-    final hasGame = game?.status == 'playing';
+    final continuing = _slots['normal'] ??
+        (game?.status == 'playing' ? _slots[LocalStore.slotFor(game!)] : null);
+    final hasGame = continuing != null;
     final theme = Theme.of(context);
 
     // Keep all labels readable within their allocated width in every locale.
@@ -1055,13 +1276,33 @@ class _AppShellState extends State<AppShell>
             ),
           ),
         ),
+        IconButton(
+          tooltip: surfaceLabel(context, 'Academy', '스도쿠 학습', '学習'),
+          onPressed: _academy,
+          icon: const Icon(Icons.school_outlined),
+        ),
+        PopupMenuButton<String>(
+          tooltip: surfaceLabel(context, 'More puzzles', '추가 퍼즐', '追加パズル'),
+          icon: const Icon(Icons.extension_outlined),
+          onSelected: (option) {
+            if (option == 'quick') {
+              unawaited(_quick());
+            } else {
+              unawaited(_micro());
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(value: 'micro', child: Text(surfaceLabel(context, 'Daily mini puzzle', '한 칸 퀴즈', 'ミニ問題'))),
+            PopupMenuItem(value: 'quick', child: Text(surfaceLabel(context, 'Quick Sudoku', '빠른 스도쿠', 'クイック数独'))),
+          ],
+        ),
       ],
     );
 
     Widget continueGame() => surface(
       key: const ValueKey('continueGame'),
       color: scheme.primaryContainer,
-      onTap: _openSavedGame,
+      onTap: () => _resumeSlot(LocalStore.slotFor(continuing!)),
       child: Row(
         children: [
           Icon(
@@ -1087,9 +1328,10 @@ class _AppShellState extends State<AppShell>
                 Flexible(
                   child: fitText(
                     [
-                      _difficultyLabel(game!.difficulty),
-                      if (showTimer) _time(game!.elapsedSeconds),
-                      if (game!.dailyDate != null) 'daily'.tr,
+                      _difficultyLabel(continuing!.difficulty),
+                      if (showTimer) _time(continuing!.elapsedSeconds),
+                      if (continuing!.dailyDate != null) 'daily'.tr,
+                      if (continuing?.origin == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
                     ].join(' · '),
                     theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
@@ -1236,7 +1478,7 @@ class _AppShellState extends State<AppShell>
     );
 
     Widget dailyChallenge() => Tooltip(
-      message: '$today · ${'dailyTag'.tr}',
+      message: '$today · ${'dailyTag'.tr} · ${'streak'.tr}: ${dailyStreak(records, now: _dailyNow)}',
       child: surface(
         key: const ValueKey('homeDailyChallenge'),
         color: scheme.surface,
@@ -1274,6 +1516,14 @@ class _AppShellState extends State<AppShell>
                 ],
               ),
             ),
+            if (dailyStreak(records, now: _dailyNow) > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.local_fire_department_rounded, size: 17, color: scheme.primary),
+                  Text('${dailyStreak(records, now: _dailyNow)}'),
+                ]),
+              ),
             Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
           ],
         ),
@@ -1398,7 +1648,7 @@ class _AppShellState extends State<AppShell>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                (game?.dailyDate != null ? 'daily' : 'play').tr,
+                game?.origin == 'quick' ? surfaceLabel(context, 'Quick', '빠른 게임', 'クイック') : (game?.dailyDate != null ? 'daily' : 'play').tr,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -2265,6 +2515,8 @@ class _AppShellState extends State<AppShell>
         'hints': active.hints,
         'date': DateTime.now().toUtc().toIso8601String(),
         'dailyDate': active.dailyDate,
+        'origin': active.origin,
+        'practiceMode': active.practiceMode,
         'puzzle': active.puzzle,
         'frames': [
           for (final snapshot in undo) snapshot['board'],
@@ -2276,7 +2528,9 @@ class _AppShellState extends State<AppShell>
         ],
       });
       _pendingFinish = false;
+      _slots.remove(LocalStore.slotFor(active));
       records = await store.loadRecords();
+      unawaited(_publishSurface());
     } catch (_) {
       if (mounted) Get.snackbar('appTitle'.tr, 'storageError'.tr);
     } finally {
@@ -2374,10 +2628,18 @@ class _AppShellState extends State<AppShell>
     final text =
         '${'appTitle'.tr} · ${_difficultyLabel(game!.difficulty)}\n${'time'.tr}: ${_time(game!.elapsedSeconds)}\n${'mistakes'.tr}: ${game!.mistakes} · ${'hints'.tr}: ${game!.hints}\n#DailySudoku';
     final box = context.findRenderObject() as RenderBox?;
+    XFile? card;
+    try {
+      card = await _resultCard();
+    } catch (_) {
+      // The existing text share still works if rasterization is unavailable.
+    }
+    if (!mounted) return;
     try {
       await SharePlus.instance.share(
         ShareParams(
           text: text,
+          files: card == null ? null : [card],
           sharePositionOrigin: box == null
               ? null
               : box.localToGlobal(Offset.zero) & box.size,
@@ -2388,8 +2650,43 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  Future<XFile> _resultCard() async {
+    final active = game!;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final bounds = const Rect.fromLTWH(0, 0, 720, 440);
+    canvas.drawRect(bounds, Paint()..color = const Color(0xff123f3a));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 28, 664, 384), const Radius.circular(32)),
+      Paint()..color = const Color(0xffe4f3eb));
+    void line(String text, double y, double size, FontWeight weight) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: TextStyle(color: const Color(0xff123f3a), fontSize: size, fontWeight: weight)),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: 600);
+      painter.paint(canvas, Offset((720 - painter.width) / 2, y));
+      painter.dispose();
+    }
+    line('Daily Sudoku', 70, 35, FontWeight.w800);
+    line(active.status == 'complete' ? surfaceLabel(context, '✓ Completed', '✓ 완료', '✓ 完成') : 'Sudoku', 132, 40, FontWeight.w800);
+    line(_difficultyLabel(active.difficulty), 203, 27, FontWeight.w600);
+    line(_time(active.elapsedSeconds), 243, 62, FontWeight.w900);
+    line('${'mistakes'.tr}: ${active.mistakes}   ·   ${'hints'.tr}: ${active.hints}', 337, 26, FontWeight.w600);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(720, 440);
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('Image encoding failed');
+      return XFile.fromData(bytes.buffer.asUint8List(), mimeType: 'image/png', name: 'daily-sudoku-result.png');
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+  }
+
   Widget _history() {
-    final items = records;
+    final items = records.where((r) => matchesRecordFilter(r, _recordFilter)).toList();
     final winning = items.where((e) => e['won'] == true).toList();
     final wins = winning.length;
     final best = items
@@ -2402,6 +2699,28 @@ class _AppShellState extends State<AppShell>
         Text(
           'records'.tr,
           style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          initialValue: _recordFilter,
+          decoration: InputDecoration(labelText: surfaceLabel(context, 'Record filter', '기록 필터', '記録フィルター')),
+          items: [
+            for (final item in [
+              ('classic', surfaceLabel(context, 'Classic (excludes quick)', '클래식 (빠른 게임 제외)', 'クラシック')),
+              ('all', surfaceLabel(context, 'All results', '모든 기록', 'すべて')),
+              ('daily', 'daily'.tr),
+              ('normal', surfaceLabel(context, 'Normal / legacy', '일반 / 이전 기록', '通常・旧記録')),
+              ('quick', surfaceLabel(context, 'Quick', '빠른 스도쿠', 'クイック')),
+              ('import', 'importCode'.tr),
+              ('practice', surfaceLabel(context, 'Practice', '연습', '練習')),
+              ('clean', surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
+              ('noHint', surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
+              for (final d in Difficulty.values) (d.name, _difficultyLabel(d)),
+            ]) DropdownMenuItem(value: item.$1, child: Text(item.$2)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() { _recordFilter = value; _historyLimit = 30; });
+          },
         ),
         const SizedBox(height: 17),
         Row(
@@ -2436,7 +2755,7 @@ class _AppShellState extends State<AppShell>
               items.isEmpty ? '—' : '${(wins * 100 / items.length).round()}%',
               'winRate'.tr,
             ),
-            _stat('${dailyStreak(items, now: _dailyToday)}', 'streak'.tr),
+            _stat('${dailyStreak(records, now: _dailyToday)}', 'streak'.tr),
           ],
         ),
         const SizedBox(height: 12),
@@ -2509,7 +2828,9 @@ class _AppShellState extends State<AppShell>
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        _calendar(items),
+        _calendar(records),
+        const SizedBox(height: 12),
+        _achievementCard(),
         const SizedBox(height: 18),
         Text(
           'records'.tr,
@@ -2526,7 +2847,13 @@ class _AppShellState extends State<AppShell>
                 title: Text(
                   '${_difficultyLabel(Difficulty.values.byName(e['difficulty']))} · ${_time(e['seconds'] as int)}',
                 ),
-                subtitle: Text('${DateTime.parse(e['date']).toLocal()}'),
+                subtitle: Text([
+                  '${DateTime.parse(e['date']).toLocal()}',
+                  if (e['origin'] == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
+                  if (e['origin'] == 'import') 'importCode'.tr,
+                  if (e['dailyDate'] != null) 'daily'.tr,
+                  if (e['practiceMode'] == true) surfaceLabel(context, 'Practice', '연습', '練習'),
+                ].join(' · ')),
                 trailing: Text('${'mistakes'.tr} ${e['mistakes']}'),
                 onTap: e['frames'] is List ? () => _replay(e) : null,
               ),
@@ -2557,6 +2884,50 @@ class _AppShellState extends State<AppShell>
       ),
     ),
   );
+  Widget _achievementCard() {
+    final stats = GrowthProgress(records, _dailyToday);
+    final badges = [
+      ('first', Icons.emoji_events, surfaceLabel(context, 'First win', '첫 승리', '初勝利')),
+      ('clean', Icons.check_circle, surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
+      ('noHint', Icons.lightbulb_outline, surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
+      ('three', Icons.local_fire_department, surfaceLabel(context, '3-day streak', '3일 연속', '3日連続')),
+      ('seven', Icons.auto_awesome, surfaceLabel(context, '7-day streak', '7일 연속', '7日連続')),
+      ('expert', Icons.workspace_premium, surfaceLabel(context, 'Expert win', '최상 승리', '上級クリア')),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(surfaceLabel(context, 'Achievements', '업적', '実績'), style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${surfaceLabel(context, 'This month', '이번 달', '今月')} · ${stats.month}/${stats.monthTotal}'),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: stats.month / stats.monthTotal),
+          const SizedBox(height: 12),
+          Text('${surfaceLabel(context, 'Last 7 days', '최근 7일', '過去7日')} · ${stats.week}/$_weeklyGoal'),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: (stats.week / _weeklyGoal).clamp(0.0, 1.0).toDouble()),
+          Wrap(spacing: 8, children: [
+            for (final goal in [3, 5, 7]) ChoiceChip(
+              label: Text('$goal'), selected: _weeklyGoal == goal,
+              onSelected: (_) { setState(() => _weeklyGoal = goal); unawaited(_save()); },
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final badge in badges)
+              Chip(
+                avatar: Icon(stats.achievements.contains(badge.$1) ? badge.$2 : Icons.lock_outline, size: 16),
+                label: Text(badge.$3),
+                backgroundColor: stats.achievements.contains(badge.$1)
+                  ? Theme.of(context).colorScheme.primaryContainer : null,
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
   Widget _calendar(List<Map<String, dynamic>> items) {
     final current = _dailyToday;
     final currentMonth = DateTime.utc(current.year, current.month);
@@ -2746,6 +3117,36 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  Future<void> _reminder(bool enabled) async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      int? minutes;
+      if (enabled) {
+        final current = _reminderMinutes ?? 9 * 60;
+        final time = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+        );
+        if (time == null || !mounted) return;
+        minutes = time.hour * 60 + time.minute;
+      }
+      final applied = await _surface.setReminder(minutes);
+      if (!mounted) return;
+      if (applied) {
+        setState(() => _reminderMinutes = minutes);
+        await _save();
+      } else {
+        Get.snackbar('appTitle'.tr, surfaceLabel(context,
+          'Enable notification permission in system settings.',
+          '시스템 설정에서 알림 권한을 허용해 주세요.',
+          'システム設定で通知を許可してください。'));
+      }
+    } finally {
+      _modal = false;
+    }
+  }
+
   Widget _settings() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -2897,6 +3298,19 @@ class _AppShellState extends State<AppShell>
         trailing: const Icon(Icons.add),
         onTap: () => _confirmNew(Difficulty.medium),
       ),
+      SwitchListTile(
+        key: const ValueKey('dailyReminder'),
+        title: Text(surfaceLabel(context, 'Daily reminder', '데일리 알림', '毎日の通知')),
+        subtitle: Text(surfaceLabel(context, 'Local time · optional', '현지 시간 · 선택 사항', '現地時間・任意')),
+        value: _reminderMinutes != null,
+        onChanged: _reminder,
+      ),
+      if (_reminderMinutes != null)
+        ListTile(
+          leading: const Icon(Icons.schedule),
+          title: Text(TimeOfDay(hour: _reminderMinutes! ~/ 60, minute: _reminderMinutes! % 60).format(context)),
+          onTap: () => _reminder(true),
+        ),
       ListTile(
         title: Text('daily'.tr),
         leading: const Icon(Icons.today),
