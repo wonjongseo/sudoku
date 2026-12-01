@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show compute;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -10,6 +11,7 @@ import '../core/enums/difficulty.dart';
 import '../data/models/game_state.dart';
 import '../features/puzzle_features.dart';
 import '../features/native_surfaces.dart';
+import '../features/growth_progress.dart';
 import 'academy_view.dart';
 import '../features/release_tools.dart';
 import '../services/ads/ad_service.dart';
@@ -22,9 +24,12 @@ import 'game_over_view.dart';
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
   final daily = args['daily'] == 1;
+  final quick = args['quick'] == 1;
   final range = difficulty.scoreRange;
   // Keep existing UTC daily puzzles identical across app versions.
-  final puzzle = daily
+  final puzzle = quick
+      ? SudokuEngine.generate(seed: args['seed']!, clues: 55)
+      : daily
       ? SudokuEngine.generate(
           seed: args['seed']!,
           clues: difficulty.clues,
@@ -38,7 +43,7 @@ Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   return {
     'puzzle': puzzle,
     'solution': SudokuEngine.solveCopy(puzzle),
-    'logicScore': daily
+    'logicScore': daily || quick
         ? SudokuEngine.rateDifficulty(puzzle)
         : SudokuDifficultyGenerator.analyze(puzzle).score,
   };
@@ -112,6 +117,9 @@ class _AppShellState extends State<AppShell>
       hapticsEnabled = true,
       paused = false;
   int selected = 40, tab = 0;
+  int? _reminderMinutes;
+  int _weeklyGoal = 3;
+  String _recordFilter = 'classic';
   Timer? timer;
   String language = 'system';
   ThemeMode selectedTheme = ThemeMode.system;
@@ -245,6 +253,8 @@ class _AppShellState extends State<AppShell>
         practice = prefs['practice'] as bool? ?? false;
         colorFriendly = prefs['colorFriendly'] as bool? ?? false;
         hapticsEnabled = prefs['hapticsEnabled'] as bool? ?? true;
+        _reminderMinutes = prefs['reminderMinutes'] as int?;
+        _weeklyGoal = (prefs['weeklyGoal'] as int? ?? 3).clamp(1, 7);
         boardTint = Color(prefs['boardTint'] as int? ?? 0xfff5f7f3);
       }
       // Migrate the per-session rule once; changing settings cannot bypass limits.
@@ -371,6 +381,15 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  Future<void> _quick() async {
+    if (_busy) return;
+    if (_slots.containsKey('quick')) {
+      await _resumeSlot('quick');
+    } else {
+      await _newGame(Difficulty.easy, quick: true);
+    }
+  }
+
   Future<void> _micro() async {
     if (_busy) return;
     _modal = true;
@@ -421,6 +440,8 @@ class _AppShellState extends State<AppShell>
           'practice': practice,
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
+          'reminderMinutes': _reminderMinutes,
+          'weeklyGoal': _weeklyGoal,
           'boardTint': boardTint.toARGB32(),
         }),
       );
@@ -438,6 +459,7 @@ class _AppShellState extends State<AppShell>
     int? seed,
     String? dailyDate,
     List<int>? imported,
+    bool quick = false,
   }) async {
     if (generating || _finishing || _hintBusy || _switching) return;
     if (_pendingFinish) {
@@ -457,6 +479,7 @@ class _AppShellState extends State<AppShell>
               'seed': actualSeed,
               'difficulty': difficulty.index,
               'daily': dailyDate == null ? 0 : 1,
+              'quick': quick ? 1 : 0,
             })
           : <String, Object?>{};
       if (!mounted) return;
@@ -482,6 +505,7 @@ class _AppShellState extends State<AppShell>
         status: 'playing',
         startedAt: DateTime.now().toUtc(),
         dailyDate: dailyDate,
+        origin: quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal',
         practiceMode: dailyDate == null && practice,
       );
       undo.clear();
@@ -1257,10 +1281,20 @@ class _AppShellState extends State<AppShell>
           onPressed: _academy,
           icon: const Icon(Icons.school_outlined),
         ),
-        IconButton(
-          tooltip: surfaceLabel(context, 'Daily mini puzzle', '한 칸 퀴즈', 'ミニ問題'),
-          onPressed: _micro,
+        PopupMenuButton<String>(
+          tooltip: surfaceLabel(context, 'More puzzles', '추가 퍼즐', '追加パズル'),
           icon: const Icon(Icons.extension_outlined),
+          onSelected: (option) {
+            if (option == 'quick') {
+              unawaited(_quick());
+            } else {
+              unawaited(_micro());
+            }
+          },
+          itemBuilder: (context) => [
+            PopupMenuItem(value: 'micro', child: Text(surfaceLabel(context, 'Daily mini puzzle', '한 칸 퀴즈', 'ミニ問題'))),
+            PopupMenuItem(value: 'quick', child: Text(surfaceLabel(context, 'Quick Sudoku', '빠른 스도쿠', 'クイック数独'))),
+          ],
         ),
       ],
     );
@@ -1297,6 +1331,7 @@ class _AppShellState extends State<AppShell>
                       _difficultyLabel(continuing!.difficulty),
                       if (showTimer) _time(continuing!.elapsedSeconds),
                       if (continuing!.dailyDate != null) 'daily'.tr,
+                      if (continuing?.origin == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
                     ].join(' · '),
                     theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
@@ -1481,6 +1516,14 @@ class _AppShellState extends State<AppShell>
                 ],
               ),
             ),
+            if (dailyStreak(records, now: _dailyNow) > 0)
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 4),
+                child: Row(mainAxisSize: MainAxisSize.min, children: [
+                  Icon(Icons.local_fire_department_rounded, size: 17, color: scheme.primary),
+                  Text('${dailyStreak(records, now: _dailyNow)}'),
+                ]),
+              ),
             Icon(Icons.chevron_right, color: scheme.onSurfaceVariant),
           ],
         ),
@@ -1605,7 +1648,7 @@ class _AppShellState extends State<AppShell>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                (game?.dailyDate != null ? 'daily' : 'play').tr,
+                game?.origin == 'quick' ? surfaceLabel(context, 'Quick', '빠른 게임', 'クイック') : (game?.dailyDate != null ? 'daily' : 'play').tr,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -2472,6 +2515,8 @@ class _AppShellState extends State<AppShell>
         'hints': active.hints,
         'date': DateTime.now().toUtc().toIso8601String(),
         'dailyDate': active.dailyDate,
+        'origin': active.origin,
+        'practiceMode': active.practiceMode,
         'puzzle': active.puzzle,
         'frames': [
           for (final snapshot in undo) snapshot['board'],
@@ -2583,10 +2628,18 @@ class _AppShellState extends State<AppShell>
     final text =
         '${'appTitle'.tr} · ${_difficultyLabel(game!.difficulty)}\n${'time'.tr}: ${_time(game!.elapsedSeconds)}\n${'mistakes'.tr}: ${game!.mistakes} · ${'hints'.tr}: ${game!.hints}\n#DailySudoku';
     final box = context.findRenderObject() as RenderBox?;
+    XFile? card;
+    try {
+      card = await _resultCard();
+    } catch (_) {
+      // The existing text share still works if rasterization is unavailable.
+    }
+    if (!mounted) return;
     try {
       await SharePlus.instance.share(
         ShareParams(
           text: text,
+          files: card == null ? null : [card],
           sharePositionOrigin: box == null
               ? null
               : box.localToGlobal(Offset.zero) & box.size,
@@ -2597,8 +2650,43 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  Future<XFile> _resultCard() async {
+    final active = game!;
+    final recorder = ui.PictureRecorder();
+    final canvas = Canvas(recorder);
+    final bounds = const Rect.fromLTWH(0, 0, 720, 440);
+    canvas.drawRect(bounds, Paint()..color = const Color(0xff123f3a));
+    canvas.drawRRect(RRect.fromRectAndRadius(const Rect.fromLTWH(28, 28, 664, 384), const Radius.circular(32)),
+      Paint()..color = const Color(0xffe4f3eb));
+    void line(String text, double y, double size, FontWeight weight) {
+      final painter = TextPainter(
+        text: TextSpan(text: text, style: TextStyle(color: const Color(0xff123f3a), fontSize: size, fontWeight: weight)),
+        textDirection: TextDirection.ltr,
+        maxLines: 1,
+        ellipsis: '…',
+      )..layout(maxWidth: 600);
+      painter.paint(canvas, Offset((720 - painter.width) / 2, y));
+      painter.dispose();
+    }
+    line('Daily Sudoku', 70, 35, FontWeight.w800);
+    line(active.status == 'complete' ? surfaceLabel(context, '✓ Completed', '✓ 완료', '✓ 完成') : 'Sudoku', 132, 40, FontWeight.w800);
+    line(_difficultyLabel(active.difficulty), 203, 27, FontWeight.w600);
+    line(_time(active.elapsedSeconds), 243, 62, FontWeight.w900);
+    line('${'mistakes'.tr}: ${active.mistakes}   ·   ${'hints'.tr}: ${active.hints}', 337, 26, FontWeight.w600);
+    final picture = recorder.endRecording();
+    final image = await picture.toImage(720, 440);
+    try {
+      final bytes = await image.toByteData(format: ui.ImageByteFormat.png);
+      if (bytes == null) throw StateError('Image encoding failed');
+      return XFile.fromData(bytes.buffer.asUint8List(), mimeType: 'image/png', name: 'daily-sudoku-result.png');
+    } finally {
+      image.dispose();
+      picture.dispose();
+    }
+  }
+
   Widget _history() {
-    final items = records;
+    final items = records.where((r) => matchesRecordFilter(r, _recordFilter)).toList();
     final winning = items.where((e) => e['won'] == true).toList();
     final wins = winning.length;
     final best = items
@@ -2611,6 +2699,28 @@ class _AppShellState extends State<AppShell>
         Text(
           'records'.tr,
           style: const TextStyle(fontSize: 28, fontWeight: FontWeight.w800),
+        ),
+        const SizedBox(height: 10),
+        DropdownButtonFormField<String>(
+          initialValue: _recordFilter,
+          decoration: InputDecoration(labelText: surfaceLabel(context, 'Record filter', '기록 필터', '記録フィルター')),
+          items: [
+            for (final item in [
+              ('classic', surfaceLabel(context, 'Classic (excludes quick)', '클래식 (빠른 게임 제외)', 'クラシック')),
+              ('all', surfaceLabel(context, 'All results', '모든 기록', 'すべて')),
+              ('daily', 'daily'.tr),
+              ('normal', surfaceLabel(context, 'Normal / legacy', '일반 / 이전 기록', '通常・旧記録')),
+              ('quick', surfaceLabel(context, 'Quick', '빠른 스도쿠', 'クイック')),
+              ('import', 'importCode'.tr),
+              ('practice', surfaceLabel(context, 'Practice', '연습', '練習')),
+              ('clean', surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
+              ('noHint', surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
+              for (final d in Difficulty.values) (d.name, _difficultyLabel(d)),
+            ]) DropdownMenuItem(value: item.$1, child: Text(item.$2)),
+          ],
+          onChanged: (value) {
+            if (value != null) setState(() { _recordFilter = value; _historyLimit = 30; });
+          },
         ),
         const SizedBox(height: 17),
         Row(
@@ -2645,7 +2755,7 @@ class _AppShellState extends State<AppShell>
               items.isEmpty ? '—' : '${(wins * 100 / items.length).round()}%',
               'winRate'.tr,
             ),
-            _stat('${dailyStreak(items, now: _dailyToday)}', 'streak'.tr),
+            _stat('${dailyStreak(records, now: _dailyToday)}', 'streak'.tr),
           ],
         ),
         const SizedBox(height: 12),
@@ -2718,7 +2828,9 @@ class _AppShellState extends State<AppShell>
           style: const TextStyle(fontSize: 18, fontWeight: FontWeight.w800),
         ),
         const SizedBox(height: 8),
-        _calendar(items),
+        _calendar(records),
+        const SizedBox(height: 12),
+        _achievementCard(),
         const SizedBox(height: 18),
         Text(
           'records'.tr,
@@ -2735,7 +2847,13 @@ class _AppShellState extends State<AppShell>
                 title: Text(
                   '${_difficultyLabel(Difficulty.values.byName(e['difficulty']))} · ${_time(e['seconds'] as int)}',
                 ),
-                subtitle: Text('${DateTime.parse(e['date']).toLocal()}'),
+                subtitle: Text([
+                  '${DateTime.parse(e['date']).toLocal()}',
+                  if (e['origin'] == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
+                  if (e['origin'] == 'import') 'importCode'.tr,
+                  if (e['dailyDate'] != null) 'daily'.tr,
+                  if (e['practiceMode'] == true) surfaceLabel(context, 'Practice', '연습', '練習'),
+                ].join(' · ')),
                 trailing: Text('${'mistakes'.tr} ${e['mistakes']}'),
                 onTap: e['frames'] is List ? () => _replay(e) : null,
               ),
@@ -2766,6 +2884,50 @@ class _AppShellState extends State<AppShell>
       ),
     ),
   );
+  Widget _achievementCard() {
+    final stats = GrowthProgress(records, _dailyToday);
+    final badges = [
+      ('first', Icons.emoji_events, surfaceLabel(context, 'First win', '첫 승리', '初勝利')),
+      ('clean', Icons.check_circle, surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
+      ('noHint', Icons.lightbulb_outline, surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
+      ('three', Icons.local_fire_department, surfaceLabel(context, '3-day streak', '3일 연속', '3日連続')),
+      ('seven', Icons.auto_awesome, surfaceLabel(context, '7-day streak', '7일 연속', '7日連続')),
+      ('expert', Icons.workspace_premium, surfaceLabel(context, 'Expert win', '최상 승리', '上級クリア')),
+    ];
+    return Card(
+      child: Padding(
+        padding: const EdgeInsets.all(16),
+        child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+          Text(surfaceLabel(context, 'Achievements', '업적', '実績'), style: Theme.of(context).textTheme.titleLarge),
+          const SizedBox(height: 8),
+          Text('${surfaceLabel(context, 'This month', '이번 달', '今月')} · ${stats.month}/${stats.monthTotal}'),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: stats.month / stats.monthTotal),
+          const SizedBox(height: 12),
+          Text('${surfaceLabel(context, 'Last 7 days', '최근 7일', '過去7日')} · ${stats.week}/$_weeklyGoal'),
+          const SizedBox(height: 6),
+          LinearProgressIndicator(value: (stats.week / _weeklyGoal).clamp(0.0, 1.0).toDouble()),
+          Wrap(spacing: 8, children: [
+            for (final goal in [3, 5, 7]) ChoiceChip(
+              label: Text('$goal'), selected: _weeklyGoal == goal,
+              onSelected: (_) { setState(() => _weeklyGoal = goal); unawaited(_save()); },
+            ),
+          ]),
+          const SizedBox(height: 8),
+          Wrap(spacing: 6, runSpacing: 6, children: [
+            for (final badge in badges)
+              Chip(
+                avatar: Icon(stats.achievements.contains(badge.$1) ? badge.$2 : Icons.lock_outline, size: 16),
+                label: Text(badge.$3),
+                backgroundColor: stats.achievements.contains(badge.$1)
+                  ? Theme.of(context).colorScheme.primaryContainer : null,
+              ),
+          ]),
+        ]),
+      ),
+    );
+  }
+
   Widget _calendar(List<Map<String, dynamic>> items) {
     final current = _dailyToday;
     final currentMonth = DateTime.utc(current.year, current.month);
@@ -2955,6 +3117,36 @@ class _AppShellState extends State<AppShell>
     );
   }
 
+  Future<void> _reminder(bool enabled) async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      int? minutes;
+      if (enabled) {
+        final current = _reminderMinutes ?? 9 * 60;
+        final time = await showTimePicker(
+          context: context,
+          initialTime: TimeOfDay(hour: current ~/ 60, minute: current % 60),
+        );
+        if (time == null || !mounted) return;
+        minutes = time.hour * 60 + time.minute;
+      }
+      final applied = await _surface.setReminder(minutes);
+      if (!mounted) return;
+      if (applied) {
+        setState(() => _reminderMinutes = minutes);
+        await _save();
+      } else {
+        Get.snackbar('appTitle'.tr, surfaceLabel(context,
+          'Enable notification permission in system settings.',
+          '시스템 설정에서 알림 권한을 허용해 주세요.',
+          'システム設定で通知を許可してください。'));
+      }
+    } finally {
+      _modal = false;
+    }
+  }
+
   Widget _settings() => ListView(
     padding: const EdgeInsets.all(20),
     children: [
@@ -3106,6 +3298,19 @@ class _AppShellState extends State<AppShell>
         trailing: const Icon(Icons.add),
         onTap: () => _confirmNew(Difficulty.medium),
       ),
+      SwitchListTile(
+        key: const ValueKey('dailyReminder'),
+        title: Text(surfaceLabel(context, 'Daily reminder', '데일리 알림', '毎日の通知')),
+        subtitle: Text(surfaceLabel(context, 'Local time · optional', '현지 시간 · 선택 사항', '現地時間・任意')),
+        value: _reminderMinutes != null,
+        onChanged: _reminder,
+      ),
+      if (_reminderMinutes != null)
+        ListTile(
+          leading: const Icon(Icons.schedule),
+          title: Text(TimeOfDay(hour: _reminderMinutes! ~/ 60, minute: _reminderMinutes! % 60).format(context)),
+          onTap: () => _reminder(true),
+        ),
       ListTile(
         title: Text('daily'.tr),
         leading: const Icon(Icons.today),

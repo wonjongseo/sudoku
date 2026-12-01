@@ -68,6 +68,7 @@
 - [x] watchOS 선택 타깃 / Wear OS 별도 모듈과 미니 결과 전달 코드.
 - [x] 넓은 화면의 외장 키보드 조작.
 - [ ] Flutter analyze/test 및 iOS/Android/Wear 실제 SDK 빌드·서명·실기기 실행; watchOS Runner embed/배포 검증.
-- [ ] 알림, 기술별 학습/추천, 온보딩 전체, 주간 성취·고급 통계/백업, OCR 격자 복원, Control Widget·워치 Tile/Complication 등 나머지 요구사항. 실험용 기능은 사양 승인 범위대로 보류.
+- [x] 선택형 데일리 알림, 별도 빠른 스도쿠, 월간/주간 목표와 업적, 기록 필터 및 결과 이미지 공유 코드.
+- [ ] 기술별 학습/추천, 온보딩 전체, 고급 통계/백업, 재도전 즐겨찾기, OCR 격자 복원, Control Widget·워치 Tile/Complication 등 나머지 요구사항. 실험용 기능은 사양 승인 범위대로 보류.
 
 정확한 현재 범위, 설정, 데이터 계약, 검증 명령은 `SPEC.md` §21을 참조한다. 위 체크는 소스 적용 여부이지 테스트 통과가 아니다.

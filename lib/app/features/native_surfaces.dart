@@ -31,6 +31,16 @@ class NativeSurfaces {
     }
   }
 
+  Future<bool> setReminder(int? minutes) async {
+    try {
+      return await _channel.invokeMethod<bool>('setReminder', minutes) ?? false;
+    } on MissingPluginException {
+      return false;
+    } on PlatformException {
+      return false;
+    }
+  }
+
   Future<Map<String, Object?>?> takeAction() async {
     try {
       final raw = await _channel.invokeMapMethod<String, Object?>('takeAction');

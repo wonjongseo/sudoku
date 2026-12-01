@@ -1,6 +1,9 @@
 package com.dailygrid.daily_sudoku
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.net.Uri
 import android.widget.Toast
 import io.flutter.embedding.android.FlutterActivity
@@ -10,6 +13,7 @@ import org.json.JSONObject
 
 class MainActivity : FlutterActivity() {
     private var surfaceChannel: MethodChannel? = null
+    private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -22,10 +26,31 @@ class MainActivity : FlutterActivity() {
                     else { NativeSurfaces.publish(this, data); result.success(null) }
                 }
                 "takeAction" -> result.success(NativeSurfaces.take(this))
+                "setReminder" -> {
+                    val minutes = call.arguments as? Int
+                    if (minutes == null) result.success(DailyReminder.configure(this, null))
+                    else if (minutes !in 0..1439 || reminderRequest != null) result.success(false)
+                    else if (Build.VERSION.SDK_INT >= 33 &&
+                        checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) {
+                        reminderRequest = Pair(minutes, result)
+                        requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 318)
+                    } else result.success(DailyReminder.configure(this, minutes))
+                }
                 else -> result.notImplemented()
             }
         }
         acceptIntent(intent)
+        DailyReminder.reschedule(this)
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 318) {
+            val request = reminderRequest ?: return
+            reminderRequest = null
+            val granted = grantResults.firstOrNull() == PackageManager.PERMISSION_GRANTED
+            request.second.success(granted && DailyReminder.configure(this, request.first))
+        }
     }
 
     override fun onNewIntent(intent: Intent) {

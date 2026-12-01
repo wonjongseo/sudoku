@@ -206,8 +206,9 @@ class LocalStore {
 
   Future<void> markMicroSolved(String day) => _put('micro:$day', '1');
 
-  static String slotFor(GameState state) => state.dailyDate == null
-      ? 'normal' : 'daily:${state.dailyDate}';
+  static String slotFor(GameState state) => state.dailyDate != null
+      ? 'daily:${state.dailyDate}'
+      : state.origin == 'quick' ? 'quick' : 'normal';
 
   Future<void> saveGame(GameState state) {
     final saved = jsonEncode(state.toJson());

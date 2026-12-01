@@ -3,6 +3,7 @@ import UIKit
 import WidgetKit
 import AppIntents
 import WatchConnectivity
+import UserNotifications
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -14,6 +15,7 @@ import WatchConnectivity
     didFinishLaunchingWithOptions launchOptions: [UIApplication.LaunchOptionsKey: Any]?
   ) -> Bool {
     GeneratedPluginRegistrant.register(with: self)
+    UNUserNotificationCenter.current().delegate = self
     watchReceiver.onReceive = { [weak self] in
       self?.surfaceChannel?.invokeMethod("actionsReady", arguments: nil)
     }
@@ -31,7 +33,12 @@ import WatchConnectivity
             result(FlutterError(code: "invalid", message: "Invalid snapshot", details: nil)); return
           }
           do {
+            let previous = SurfaceStore.snapshot()
             try SurfaceStore.publish(snapshot)
+            if previous["day"] as? String != snapshot["day"] as? String ||
+                previous["dailyStatus"] as? String != snapshot["dailyStatus"] as? String {
+              DailyReminder.refresh()
+            }
             if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
             result(nil)
           } catch {
@@ -39,6 +46,10 @@ import WatchConnectivity
           }
         case "takeAction":
           result(SurfaceStore.take())
+        case "setReminder":
+          DailyReminder.configure(call.arguments as? Int) { enabled in
+            DispatchQueue.main.async { result(enabled) }
+          }
         default:
           result(FlutterMethodNotImplemented)
         }
@@ -66,8 +77,20 @@ import WatchConnectivity
 
   override func applicationDidBecomeActive(_ application: UIApplication) {
     super.applicationDidBecomeActive(application)
+    DailyReminder.refresh()
     surfaceChannel?.invokeMethod("actionsReady", arguments: nil)
   }
+  override func userNotificationCenter(_ center: UNUserNotificationCenter,
+    didReceive response: UNNotificationResponse, withCompletionHandler completionHandler: @escaping () -> Void) {
+    if response.notification.request.identifier.hasPrefix("sudoku-reminder-") {
+      try? SurfaceStore.enqueue(["route": "daily"])
+      surfaceChannel?.invokeMethod("actionsReady", arguments: nil)
+      completionHandler()
+    } else {
+      super.userNotificationCenter(center, didReceive: response, withCompletionHandler: completionHandler)
+    }
+  }
+
 }
 
 @available(iOS 16.0, *)
@@ -111,5 +134,58 @@ final class WatchReceiver: NSObject, WCSessionDelegate {
             try SurfaceStore.enqueue(["route": "microAnswer", "day": day, "answer": answer])
             DispatchQueue.main.async { self.onReceive?() }
         } catch { /* Preserve local watch result if phone storage is unavailable. */ }
+    }
+}
+
+enum DailyReminder {
+    static let key = "sudoku-reminder-minutes"
+    static let prefix = "sudoku-reminder-"
+    static func configure(_ minutes: Int?, completion: @escaping (Bool) -> Void) {
+        let center = UNUserNotificationCenter.current()
+        guard let minutes = minutes else {
+            UserDefaults.standard.removeObject(forKey: key)
+            refresh()
+            completion(true)
+            return
+        }
+        guard (0..<1440).contains(minutes) else { completion(false); return }
+        center.requestAuthorization(options: [.alert, .sound, .badge]) { allowed, _ in
+            if allowed {
+                UserDefaults.standard.set(minutes, forKey: key)
+                refresh()
+            }
+            completion(allowed)
+        }
+    }
+    static func refresh() {
+        let center = UNUserNotificationCenter.current()
+        center.getPendingNotificationRequests { pending in
+            let old = pending.map(\.identifier).filter { $0.hasPrefix(prefix) }
+            center.removePendingNotificationRequests(withIdentifiers: old)
+            guard let minutes = UserDefaults.standard.object(forKey: key) as? Int else { return }
+            let calendar = Calendar.current
+            let now = Date()
+            let snapshot = SurfaceStore.snapshot()
+            let utcFormatter = DateFormatter()
+            utcFormatter.locale = Locale(identifier: "en_US_POSIX")
+            utcFormatter.timeZone = TimeZone(secondsFromGMT: 0)
+            utcFormatter.dateFormat = "yyyy-MM-dd"
+            // Reserve a rolling two-week window, skipping a known completed UTC day.
+            for offset in 0..<14 {
+                guard let day = calendar.date(byAdding: .day, value: offset, to: now),
+                      let date = calendar.date(bySettingHour: minutes / 60, minute: minutes % 60, second: 0, of: day),
+                      date > now else { continue }
+                if snapshot["dailyStatus"] as? String == "completed",
+                    snapshot["day"] as? String == utcFormatter.string(from: date) { continue }
+                let content = UNMutableNotificationContent()
+                content.title = "Daily Sudoku"
+                content.body = "Today's puzzle is ready."
+                content.sound = .default
+                let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
+                let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)
+                let request = UNNotificationRequest(identifier: prefix + String(offset), content: content, trigger: trigger)
+                center.add(request)
+            }
+        }
     }
 }
