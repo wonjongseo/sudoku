@@ -43,7 +43,8 @@ flutter build ios --simulator
 
 Dart 3.10.8에서 순수 Dart 엔진/모델 분석(오류 없음), 난이도별 100개 표본(총 400개)의 단서 수·유일 해답·목표 점수와 제한 생성 96개 검증, 힌트/오답 보존 검증을 실행했습니다. Flutter 전체 analyze/test 및 실제 모바일 빌드는 아직 실행하지 못했습니다. 패치에 GitHub Actions 품질 검사 및 Android 디버그 APK 빌드, 수동 iOS 빌드가 포함됩니다. 변경된 lockfiles는 pub get / pod install로 갱신하세요.
 
-## 출시 준비
+## 제품 사양 및 출시 준비
+- [제품 사양서 (SPEC.md)](SPEC.md) — 기능·정책·네이티브 확장 로드맵의 단일 기준
 - [개발 계획](DEVELOPMENT_PLAN.md)
 - [출시 절차](docs/STORE_RELEASE.md)
 - [개인정보 처리방침 초안](docs/PRIVACY_POLICY_DRAFT.md)
