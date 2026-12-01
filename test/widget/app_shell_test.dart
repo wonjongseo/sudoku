@@ -19,6 +19,18 @@ class MemoryStore extends LocalStore {
   bool hasSavedGame = true;
   @override
   Future<GameState?> loadGame() async => hasSavedGame ? saved : null;
+
+  @override
+  Future<Map<String, GameState>> loadSlots() async {
+    final active = await loadGame();
+    return active != null && active.status == 'playing'
+        ? {LocalStore.slotFor(active): active}
+        : {};
+  }
+
+  @override
+  Future<bool> microSolved(String day) async => false;
+
   @override
   Future<Map<String, dynamic>?> loadSettings() async => {
     'language': 'en',

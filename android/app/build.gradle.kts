@@ -66,3 +66,10 @@ android {
 flutter {
     source = "../.."
 }
+
+// Bundled on-device recognition; no image upload or model download is required.
+dependencies {
+    implementation("com.google.mlkit:barcode-scanning:17.3.0")
+    implementation("com.google.mlkit:text-recognition:16.0.1")
+    implementation("com.google.android.gms:play-services-wearable:19.0.0")
+}

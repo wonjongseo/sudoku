@@ -1,0 +1,11 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="daily" android:enabled="true" android:shortcutShortLabel="@string/shortcut_daily">
+        <intent android:action="com.dailygrid.daily_sudoku.ROUTE" android:targetPackage="com.dailygrid.daily_sudoku" android:targetClass="com.dailygrid.daily_sudoku.MainActivity" android:data="daily-sudoku://route/daily"/>
+    </shortcut>
+    <shortcut android:shortcutId="resume" android:enabled="true" android:shortcutShortLabel="@string/shortcut_resume">
+        <intent android:action="com.dailygrid.daily_sudoku.ROUTE" android:targetPackage="com.dailygrid.daily_sudoku" android:targetClass="com.dailygrid.daily_sudoku.MainActivity" android:data="daily-sudoku://route/resumeNormal"/>
+    </shortcut>
+    <shortcut android:shortcutId="academy" android:enabled="true" android:shortcutShortLabel="@string/shortcut_academy">
+        <intent android:action="com.dailygrid.daily_sudoku.ROUTE" android:targetPackage="com.dailygrid.daily_sudoku" android:targetClass="com.dailygrid.daily_sudoku.MainActivity" android:data="daily-sudoku://route/academy"/>
+    </shortcut>
+</shortcuts>

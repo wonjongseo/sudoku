@@ -87,7 +87,7 @@ class LocalStore {
     final db = await _factory.openDatabase(
       _path ?? p.join(await _factory.getDatabasesPath(), 'daily_sudoku.db'),
       options: OpenDatabaseOptions(
-        version: 2,
+        version: 3,
         // v1 already has the same data tables; add an order index non-destructively.
         onUpgrade: (db, oldVersion, _) async {
           if (oldVersion < 2) {
@@ -117,7 +117,7 @@ class LocalStore {
           where: 'key = ?',
           whereArgs: ['migrated'],
         );
-        if (migrated.isNotEmpty) return;
+        if (migrated.isEmpty) {
         for (final entry in {
           'active': 'active_game_v1',
           'settings': 'user_settings_v1',
@@ -147,6 +147,24 @@ class LocalStore {
           }, conflictAlgorithm: ConflictAlgorithm.ignore);
         }
         await txn.insert('kv', {'key': 'migrated', 'value': '1'});
+        }
+        // Preserve the legacy last-active value and copy the ongoing game once.
+        final slotMigration = await txn.query('kv', where: 'key = ?', whereArgs: ['slot_migration']);
+        if (slotMigration.isEmpty) {
+          final legacy = await txn.query('kv', where: 'key = ?', whereArgs: ['active']);
+          if (legacy.isNotEmpty) {
+            try {
+              final raw = legacy.first['value'] as String;
+              final game = GameState.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+              if (game.status == 'playing') {
+                await txn.insert('kv', {'key': 'slot:${slotFor(game)}', 'value': raw}, conflictAlgorithm: ConflictAlgorithm.ignore);
+              }
+            } on FormatException { /* Original is retained. */ }
+              on TypeError { /* Original is retained. */ }
+              on ArgumentError { /* Original is retained. */ }
+          }
+          await txn.insert('kv', {'key': 'slot_migration', 'value': '1'});
+        }
       });
       return db;
     } catch (_) {
@@ -184,11 +202,46 @@ class LocalStore {
     }
   }
 
-  Future<void> saveGame(GameState state) =>
-      _put('active', jsonEncode(state.toJson()));
+  Future<bool> microSolved(String day) async => await _get('micro:$day') == '1';
 
-  Future<GameState?> loadGame() async {
-    final value = await _get('active');
+  Future<void> markMicroSolved(String day) => _put('micro:$day', '1');
+
+  static String slotFor(GameState state) => state.dailyDate == null
+      ? 'normal' : 'daily:${state.dailyDate}';
+
+  Future<void> saveGame(GameState state) {
+    final saved = jsonEncode(state.toJson());
+    final key = 'slot:${slotFor(state)}';
+    final playing = state.status == 'playing';
+    return _write(() async {
+      await (await _db).transaction((txn) async {
+        await txn.insert('kv', {'key': 'active', 'value': saved}, conflictAlgorithm: ConflictAlgorithm.replace);
+        if (playing) {
+          await txn.insert('kv', {'key': key, 'value': saved}, conflictAlgorithm: ConflictAlgorithm.replace);
+        } else {
+          await txn.delete('kv', where: 'key = ?', whereArgs: [key]);
+        }
+      });
+    });
+  }
+
+  Future<GameState?> loadGame() async => _decodeGame(await _get('active'), 'active');
+
+  Future<Map<String, GameState>> loadSlots() async {
+    await _writes;
+    final rows = await (await _db).query('kv', where: 'key LIKE ?', whereArgs: ['slot:%']);
+    final slots = <String, GameState>{};
+    for (final row in rows) {
+      final key = row['key'] as String;
+      final state = await _decodeGame(row['value'] as String, key);
+      if (state != null && state.status == 'playing' && key == 'slot:${slotFor(state)}') {
+        slots[slotFor(state)] = state;
+      }
+    }
+    return slots;
+  }
+
+  Future<GameState?> _decodeGame(String? value, String key) async {
     if (value == null) return null;
     try {
       final state = GameState.fromJson(
@@ -214,7 +267,7 @@ class LocalStore {
           state.mistakes < 0 ||
           state.hints < 0 ||
           state.elapsedSeconds < 0) {
-        await _put('active_recovery', value);
+        await _put((key == 'active' ? 'active_recovery' : 'recovery:$key'), value);
         return null;
       }
       // Prune malformed old snapshots without discarding a valid active game.
@@ -237,13 +290,13 @@ class LocalStore {
       state.redoStack = state.redoStack.where(validSnapshot).toList();
       return state;
     } catch (_) {
-      await _put('active_recovery', value);
+      await _put((key == 'active' ? 'active_recovery' : 'recovery:$key'), value);
       return null;
     }
   }
 
   Future<void> clearGame() => _write(() async {
-    await (await _db).delete('kv', where: 'key = ?', whereArgs: ['active']);
+    await (await _db).delete('kv', where: 'key = ? OR key LIKE ?', whereArgs: ['active', 'slot:%']);
   });
 
   Future<void> finishGame(GameState state, Map<String, Object?> record) async {
@@ -257,6 +310,7 @@ class LocalStore {
           'date': record['date'],
           'payload': payload,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
+        await txn.delete('kv', where: 'key = ?', whereArgs: ['slot:${slotFor(state)}']);
         // Keep the result for next launch, atomically with its history record.
         await txn.insert('kv', {
           'key': 'active',

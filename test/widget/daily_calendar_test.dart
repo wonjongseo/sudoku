@@ -16,9 +16,22 @@ class _DailyStore extends LocalStore {
   _DailyStore(this.saved, this.history) : super(factory: databaseFactoryFfi);
   GameState? saved;
   final List<Map<String, dynamic>> history;
+  final otherSlots = <String, GameState>{};
 
   @override
   Future<GameState?> loadGame() async => saved;
+
+  @override
+  Future<Map<String, GameState>> loadSlots() async {
+    final active = await loadGame();
+    return active != null && active.status == 'playing'
+        ? {...otherSlots, LocalStore.slotFor(active): active}
+        : {...otherSlots};
+  }
+
+  @override
+  Future<bool> microSolved(String day) async => false;
+
 
   @override
   Future<List<Map<String, dynamic>>> loadRecords() async => [...history];
@@ -34,6 +47,7 @@ class _DailyStore extends LocalStore {
   @override
   Future<void> saveGame(GameState state) async {
     saved = state;
+    otherSlots[LocalStore.slotFor(state)] = state;
   }
 
   @override
@@ -116,6 +130,8 @@ void main() {
       record('2026-11-28', true, saved),
       record('2026-11-29', false, saved),
     ]);
+    final other = makeGame()..dailyDate = '2026-11-26';
+    store.otherSlots['daily:2026-11-26'] = other;
     await launch(tester, store, () => DateTime.utc(2026, 11, 29, 20));
     await tester.tap(find.text('Records').last);
     await tester.pumpAndSettle();
@@ -148,15 +164,11 @@ void main() {
     await tester.pageBack();
     await tester.pumpAndSettle();
 
-    // A different date cannot silently replace the saved game.
-    await tapDay(tester, '2026-11-29');
-    expect(
-      find.text('Start a new puzzle? Current progress will be replaced.'),
-      findsOneWidget,
-    );
-    await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
+    // Switching dates resumes independent sessions without replacement.
+    await tapDay(tester, '2026-11-26');
+    expect(store.saved, same(other));
+    await tester.tap(find.text('Records').last);
     await tester.pumpAndSettle();
-    expect(store.saved, same(saved));
     await tapDay(tester, '2026-11-27');
     expect(find.byKey(const ValueKey('sudokuBoard')), findsOneWidget);
     expect(store.saved, same(saved));

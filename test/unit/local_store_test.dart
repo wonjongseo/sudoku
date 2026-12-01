@@ -56,6 +56,7 @@ void main() {
       });
       expect((await store.loadSettings())?['theme'], 'dark');
       expect((await store.loadGame())?.puzzle, puzzle);
+      expect((await store.loadSlots())['normal']?.puzzle, puzzle);
       expect(await store.loadRecords(), hasLength(1));
       game.elapsedSeconds = 100;
       await store.saveGame(game);
@@ -67,6 +68,7 @@ void main() {
       expect((await store.loadGame())?.elapsedSeconds, 100);
       expect((await store.loadGame())?.status, 'complete');
       expect(await store.loadRecords(), hasLength(2));
+      expect(await store.loadSlots(), isEmpty);
     },
   );
   test('upgrades SQLite v1 without deleting data, serializes writes', () async {
@@ -129,7 +131,7 @@ void main() {
     expect((await store.loadSettings())?['theme'], 'system');
     await store.close();
     final upgraded = await databaseFactoryFfi.openDatabase(dbPath);
-    expect(await upgraded.getVersion(), 2);
+    expect(await upgraded.getVersion(), 3);
     expect(await upgraded.query('records'), hasLength(2));
     expect(
       await upgraded.rawQuery(
@@ -139,4 +141,44 @@ void main() {
     );
     await upgraded.close();
   });
+  test('normal and multiple UTC dates survive switching and finishing', () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('sudoku-slots-');
+    final store = LocalStore(factory: databaseFactoryFfi, databasePath: '${dir.path}/test.db');
+    addTearDown(() async {
+      await store.close();
+      await dir.delete(recursive: true);
+    });
+    final puzzle = SudokuEngine.generate(seed: 42, clues: 36);
+    GameState state(int seconds, String? day) => GameState(
+      puzzle: puzzle, solution: SudokuEngine.solveCopy(puzzle),
+      board: [...puzzle], notes: List.generate(81, (_) => <int>[]),
+      difficulty: Difficulty.medium, mistakes: 0, hints: 0,
+      elapsedSeconds: seconds, logicScore: 45, undoStack: [], redoStack: [],
+      actionHistory: [], status: 'playing', startedAt: DateTime.utc(2026, 11, 26, 0, 0, seconds),
+      dailyDate: day,
+    );
+    final normal = state(10, null);
+    final dayOne = state(20, '2026-11-25');
+    final dayTwo = state(30, '2026-11-26');
+    await store.saveGame(normal);
+    await store.saveGame(dayOne);
+    await store.saveGame(dayTwo);
+    await store.close();
+    final slots = await store.loadSlots();
+    expect(slots.keys.toSet(), {'normal', 'daily:2026-11-25', 'daily:2026-11-26'});
+    expect(slots['normal']?.elapsedSeconds, 10);
+    expect(slots['daily:2026-11-25']?.elapsedSeconds, 20);
+    dayOne.status = 'complete';
+    await store.finishGame(dayOne, {
+      'date': '2026-11-26T12:00:00Z', 'dailyDate': dayOne.dailyDate,
+      'won': true, 'difficulty': 'medium', 'seconds': 20, 'mistakes': 0, 'hints': 0,
+    });
+    expect((await store.loadSlots()).keys.toSet(), {'normal', 'daily:2026-11-26'});
+    await store.markMicroSolved('2026-11-26');
+    await store.markMicroSolved('2026-11-26');
+    expect(await store.microSolved('2026-11-26'), isTrue);
+    expect(await store.loadRecords(), hasLength(1));
+  });
+
 }
