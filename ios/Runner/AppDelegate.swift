@@ -36,7 +36,8 @@ import UserNotifications
             let previous = SurfaceStore.snapshot()
             try SurfaceStore.publish(snapshot)
             if previous["day"] as? String != snapshot["day"] as? String ||
-                previous["dailyStatus"] as? String != snapshot["dailyStatus"] as? String {
+                previous["dailyStatus"] as? String != snapshot["dailyStatus"] as? String ||
+                previous["language"] as? String != snapshot["language"] as? String {
               DailyReminder.refresh()
             }
             if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
@@ -178,8 +179,8 @@ enum DailyReminder {
                 if snapshot["dailyStatus"] as? String == "completed",
                     snapshot["day"] as? String == utcFormatter.string(from: date) { continue }
                 let content = UNMutableNotificationContent()
-                content.title = "Daily Sudoku"
-                content.body = "Today's puzzle is ready."
+                content.title = SurfaceStore.localized("native_app_name")
+                content.body = SurfaceStore.localized("native_reminder_body")
                 content.sound = .default
                 let components = calendar.dateComponents([.year, .month, .day, .hour, .minute], from: date)
                 let trigger = UNCalendarNotificationTrigger(dateMatching: components, repeats: false)

@@ -1,0 +1,34 @@
+<resources>
+    <string name="native_app_name">Tägliches Sudoku</string>
+    <string name="native_today">Heutiges Rätsel</string>
+    <string name="native_open_today">Heutiges Rätsel öffnen</string>
+    <string name="native_daily_complete">Tagesrätsel geschafft ✓</string>
+    <string name="native_daily_playing">Tagesrätsel läuft</string>
+    <string name="native_daily_retry">Tagesrätsel erneut versuchen</string>
+    <string name="native_daily">Täglich</string>
+    <string name="native_resume">Fortsetzen</string>
+    <string name="native_mini">Mini-Sudoku</string>
+    <string name="native_mini_complete">Mini-Sudoku gelöst ✓</string>
+    <string name="native_retry">Erneut versuchen</string>
+    <string name="native_streak">Serie</string>
+    <string name="native_solve">Lösen</string>
+    <string name="native_shortcut_daily">Tagesrätsel</string>
+    <string name="native_shortcut_resume">Rätsel fortsetzen</string>
+    <string name="native_shortcut_academy">Sudoku lernen</string>
+    <string name="native_reminder_channel">Tägliche Erinnerungen</string>
+    <string name="native_reminder_body">Dein heutiges Rätsel ist bereit.</string>
+    <string name="native_recognition_error">Kein lesbares Sudoku gefunden. Versuche ein klares QR-Bild.</string>
+    <string name="native_share_reading">Geteiltes Rätsel wird gelesen…</string>
+    <string name="native_share_send">An Tägliches Sudoku senden</string>
+    <string name="native_cancel">Abbrechen</string>
+    <string name="native_share_error">Kein lesbares Rätsel. Teile einen SDK1-Code oder ein klares QR-Bild.</string>
+    <string name="native_share_review">Öffne Tägliches Sudoku, um das Rätsel zu prüfen und zu korrigieren.</string>
+    <string name="native_share_save_error">Rätsel konnte nicht gespeichert werden. Öffne Tägliches Sudoku und versuche es erneut.</string>
+    <string name="native_watch_title">Tägliches Mini-Sudoku</string>
+    <string name="native_watch_done">Gut gemacht! ✓</string>
+    <string name="native_widget_description">Tagesrätsel, Serie und Mini-Sudoku.</string>
+    <string name="native_answer_intent">Mini-Sudoku beantworten</string>
+    <string name="native_day">Tag</string>
+    <string name="native_answer">Antwort</string>
+    <string name="native_camera">Sudoku-QR-Codes scannen. Kamerabilder werden nicht gespeichert.</string>
+</resources>

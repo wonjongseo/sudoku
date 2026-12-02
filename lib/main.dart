@@ -22,17 +22,39 @@ class SudokuApp extends StatefulWidget {
   State<SudokuApp> createState() => _SudokuAppState();
 }
 
-class _SudokuAppState extends State<SudokuApp> {
+class _SudokuAppState extends State<SudokuApp> with WidgetsBindingObserver {
   ThemeMode themeMode = ThemeMode.system;
   String localeCode = 'system';
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeLocales(List<Locale>? locales) {
+    if (localeCode == 'system' && mounted) {
+      Get.updateLocale(AppTranslations.resolveLocale(locales ?? const []));
+      setState(() {});
+    }
+  }
+
+  @override
   Widget build(BuildContext context) => GetMaterialApp(
-    title: 'Sudoku',
+    onGenerateTitle: (_) => 'appTitle'.tr,
     debugShowCheckedModeBanner: false,
     themeMode: themeMode,
     theme: AppThemes.light,
     darkTheme: AppThemes.dark,
-    locale: localeCode == 'system' ? Get.deviceLocale : appLocale(localeCode),
+    locale: localeCode == 'system'
+        ? AppTranslations.resolveLocale(WidgetsBinding.instance.platformDispatcher.locales)
+        : appLocale(localeCode),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [
       Locale('en'),

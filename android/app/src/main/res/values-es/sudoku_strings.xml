@@ -1,0 +1,34 @@
+<resources>
+    <string name="native_app_name">Sudoku diario</string>
+    <string name="native_today">Puzle de hoy</string>
+    <string name="native_open_today">Abrir puzle de hoy</string>
+    <string name="native_daily_complete">Diario completado ✓</string>
+    <string name="native_daily_playing">Diario en curso</string>
+    <string name="native_daily_retry">Reintentar puzle de hoy</string>
+    <string name="native_daily">Diario</string>
+    <string name="native_resume">Continuar</string>
+    <string name="native_mini">Minisudoku</string>
+    <string name="native_mini_complete">Minisudoku completado ✓</string>
+    <string name="native_retry">Reintentar</string>
+    <string name="native_streak">Racha</string>
+    <string name="native_solve">Resolver</string>
+    <string name="native_shortcut_daily">Sudoku diario</string>
+    <string name="native_shortcut_resume">Continuar sudoku</string>
+    <string name="native_shortcut_academy">Academia de sudoku</string>
+    <string name="native_reminder_channel">Recordatorios diarios</string>
+    <string name="native_reminder_body">Tu puzle de hoy está listo.</string>
+    <string name="native_recognition_error">No se pudo leer el sudoku. Prueba con una imagen QR nítida.</string>
+    <string name="native_share_reading">Leyendo el puzle compartido…</string>
+    <string name="native_share_send">Enviar a Sudoku diario</string>
+    <string name="native_cancel">Cancelar</string>
+    <string name="native_share_error">No se pudo leer el puzle. Comparte un código SDK1 o una imagen QR nítida.</string>
+    <string name="native_share_review">Abre Sudoku diario para revisar y corregir este puzle.</string>
+    <string name="native_share_save_error">No se pudo guardar. Abre Sudoku diario e inténtalo de nuevo.</string>
+    <string name="native_watch_title">Minisudoku diario</string>
+    <string name="native_watch_done">¡Buen trabajo! ✓</string>
+    <string name="native_widget_description">Desafío diario, racha y minisudoku.</string>
+    <string name="native_answer_intent">Responder minisudoku</string>
+    <string name="native_day">Día</string>
+    <string name="native_answer">Respuesta</string>
+    <string name="native_camera">Escanea códigos QR de sudoku. No se guardan imágenes de la cámara.</string>
+</resources>

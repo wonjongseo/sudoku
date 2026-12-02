@@ -40,6 +40,26 @@ enum SurfaceStore {
               let json = try? JSONSerialization.jsonObject(with: data) as? [String: Any] else { return [:] }
         return json
     }
+    /// Widget, share extension and reminders follow the saved app language.
+    /// System mode and unsupported values use the extension's device locale.
+    static func localized(_ key: String, language: String? = nil) -> String {
+        let selected = language ?? (snapshot()["language"] as? String ?? "system")
+        let region: String?
+        switch selected {
+        case "en", "ko", "ja", "es", "fr", "de": region = selected
+        case "zh_CN": region = "zh-Hans"
+        case "zh_TW": region = "zh-Hant"
+        case "pt_BR": region = "pt-BR"
+        default: region = nil
+        }
+        if let region = region,
+           let path = Bundle.main.path(forResource: region, ofType: "lproj"),
+           let bundle = Bundle(path: path) {
+            return bundle.localizedString(forKey: key, value: nil, table: nil)
+        }
+        return Bundle.main.localizedString(forKey: key, value: nil, table: nil)
+    }
+
     static func publish(_ snapshot: [String: Any]) throws {
         guard let url = directory?.appendingPathComponent("surface-snapshot.json") else { throw CocoaError(.fileWriteNoPermission) }
         let data = try JSONSerialization.data(withJSONObject: snapshot)

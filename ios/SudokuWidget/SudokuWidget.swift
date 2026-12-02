@@ -5,6 +5,7 @@ import AppIntents
 struct PuzzleEntry: TimelineEntry {
     let date: Date
     let day: String
+    let language: String
     let status: String
     let streak: Int
     let grid: String
@@ -15,6 +16,7 @@ struct PuzzleEntry: TimelineEntry {
         let day = SurfaceStore.today
         let fresh = snapshot["day"] as? String == day
         return PuzzleEntry(date: Date(), day: day,
+            language: snapshot["language"] as? String ?? "system",
             status: fresh ? (snapshot["dailyStatus"] as? String ?? "") : "",
             streak: fresh ? (snapshot["streak"] as? Int ?? 0) : 0,
             grid: SurfaceStore.quiz().grid,
@@ -50,12 +52,13 @@ struct PuzzleWidgetView: View {
     private let daily = URL(string: "daily-sudoku://route/daily")!
     private let resume = URL(string: "daily-sudoku://route/resumeNormal")!
     private let micro = URL(string: "daily-sudoku://route/micro")!
+    private func label(_ key: String) -> String { SurfaceStore.localized(key, language: entry.language) }
     private var status: String {
         switch entry.status {
-        case "completed": return "Daily complete ✓"
-        case "playing": return "Daily in progress"
-        case "failed": return "Try again"
-        default: return "Today's Sudoku"
+        case "completed": return label("native_daily_complete")
+        case "playing": return label("native_daily_playing")
+        case "failed": return label("native_daily_retry")
+        default: return label("native_today")
         }
     }
     var body: some View {
@@ -70,23 +73,23 @@ struct PuzzleWidgetView: View {
             VStack { Image(systemName: "calendar"); Text("\(entry.streak)").font(.headline) }
                 .widgetURL(daily)
         } else if family == .accessoryRectangular {
-            VStack(alignment: .leading) { Text(status).font(.headline); Text("Streak \(entry.streak)") }.widgetURL(daily)
+            VStack(alignment: .leading) { Text(status).font(.headline); Text(verbatim: "\(label("native_streak")) \(entry.streak)") }.widgetURL(daily)
         } else if family == .accessoryInline {
-            Text("Sudoku · \(entry.streak) days").widgetURL(daily)
+            Text(verbatim: "\(label("native_streak")) · \(entry.streak)").widgetURL(daily)
         } else {
             VStack(alignment: .leading, spacing: 7) {
-                Text("Daily Sudoku").font(.headline)
+                Text(label("native_app_name")).font(.headline)
                 Text(status).font(.caption)
-                Text("Streak: \(entry.streak)").font(.caption2)
+                Text(verbatim: "\(label("native_streak")): \(entry.streak)").font(.caption2)
                 if family == .systemMedium || family == .systemLarge {
                     HStack {
-                        Link("Daily", destination: daily)
-                        Link("Resume", destination: resume)
+                        Link(label("native_daily"), destination: daily)
+                        Link(label("native_resume"), destination: resume)
                         Spacer()
-                        Link("Mini", destination: micro)
-                    }.font(.caption)
+                        Link(label("native_mini"), destination: micro)
+                    }.font(.caption).lineLimit(2).minimumScaleFactor(0.7)
                     if entry.done {
-                        Text("Mini puzzle complete ✓").font(.caption)
+                        Text(label("native_mini_complete")).font(.caption)
                     } else if entry.grid.count == 16 {
                         HStack {
                             let cells = Array(entry.grid)
@@ -110,11 +113,11 @@ struct PuzzleWidgetView: View {
                                         }
                                     }
                                     if UserDefaults(suiteName: SurfaceStore.group)?.bool(forKey: "wrong-" + entry.day) == true {
-                                        Text("Try again").font(.caption2)
+                                        Text(label("native_retry")).font(.caption2)
                                     }
                                 }
                             } else {
-                                Link("Solve", destination: micro)
+                                Link(label("native_solve"), destination: micro)
                             }
                         }
                     }

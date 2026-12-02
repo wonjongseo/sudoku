@@ -1,8 +1,8 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.3
-- 최종 갱신: 2026-12-01 (JST)
+- 문서 버전: 1.4
+- 최종 갱신: 2026-12-02 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
 - 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
 - 프로젝트: [wonjongseo/sudoku](https://github.com/wonjongseo/sudoku)
@@ -591,6 +591,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 | 1.2 | 2026-12-01 | 일반/날짜별 데일리 보존, 학습/한 칸 퀴즈, iOS 위젯·단축어·공유 확장·선택 워치 타깃, Android 위젯·단축어·공유·Wear 모듈, 키보드. 구현/검증/보류를 §21에 명시 |
 
 | 1.3 | 2026-12-01 | 데일리 로컬 알림, 9×9 빠른 게임, 목표/업적, 기록 필터 및 결과 이미지 공유 추가; §22 참조 |
+| 1.4 | 2026-12-02 | 9개 언어 신규 UI·네이티브 번역, 시스템/지역 locale 해석, Android 최소 OS·Wear 서명·채널 정리; §23 참조 |
 
 ## 21. 네이티브 성장 기능 1차 통합 (2026-12-01)
 
@@ -604,7 +605,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 | LEARN-01/03 | 학습 화면: 4개 난이도의 검증된 로컬 퍼즐, 현재 논리 단계·관련 셀·후보 제거 강조, 단계 적용, 다시 시작 | 기술별 퀴즈, 맞춤 추천, 오답에 따른 지도, 가이드 완결 |
 | RET-03, MODE-01 | 현지 시간 선택형 데일리 로컬 알림, 별도 55단서 9×9 빠른 게임 슬롯 | 알림 권한/예약/재진입, 기기별 생성 시간 검증 |
 | RET-05, LEARN-02/04 | 학습 접근 경로 및 입문 퍼즐 제공 | 첫 실행 온보딩 전체, 기술별 연습/추천 |
-| NAT-02 | iOS 16+ home WidgetKit small/medium/large, iOS 16+ App Shortcuts, Android RemoteViews 홈 위젯 및 정적 런처 단축어 | 주간 성취 위젯, 진행률 시각화, 위젯 크기별 세부 디자인·전체 언어 번역 |
+| NAT-02 | iOS 16+ home WidgetKit small/medium/large, iOS 16+ App Shortcuts, Android RemoteViews 홈 위젯 및 정적 런처 단축어 | 주간 성취 위젯, 진행률 시각화, 위젯 크기별 세부 디자인·원어민 및 실기기 언어 검수 |
 | NAT-03 | 앱 및 지원 위젯에서 4×4 빈칸 하나를 1~4 선택, UTC 날짜 고정, 앱 미실행 중 단독 판정, 날짜별 완료 병합, 9×9 기록/힌트/광고와 분리 | iOS 버튼은 iOS 17+, 이전에는 앱 열기; 여러 프로세스 동시 터치/날짜 경계 실기기 검증 |
 | NAT-04 | iOS Share Extension (텍스트, Vision QR 및 OCR), Android ACTION_SEND (텍스트, 공유 이미지, 번들 ML Kit QR/텍스트), 사용자가 앱에서 수정 후 기존 유일해 검사, 기존 일반 슬롯 교체 확인 | 퍼즐 사진 영역 자동 검출 및 81칸 위치 복원은 미구현: 인식된 원문을 수정하며 비어 있는 칸에 0을 넣어야 함; 이미지 회전/손글씨/권한 검증 |
 | NAT-05 | iOS accessory circular/rectangular/inline 잠금화면 위젯과 데일리 진입, App Shortcuts 사용자 지정 Action Button 경로 | 제어 센터 전용 Control Widget, Android 잠금화면 호스트 및 Quick Settings은 미구현/검토 대상 |
@@ -620,7 +621,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 - Snapshot v1: 날짜, 오늘 상태, streak, 일반/오늘 데일리 유무, 일반 채운 칸 수, 지난 7일 완료 여부, 미니 문제/정답/완료. 9×9 전체 보드/정답/구매 정보는 내보내지 않는다. Flutter DB가 기록의 기준이며 native snapshot은 복제 캐시다. 날짜가 오래된 상태는 최신처럼 표시하지 않는다.
 - 미니 퀴즈 규칙 v1: UTC epoch day를 기준으로 4×4 Latin Sudoku 패턴에 2×2 상자 규칙을 적용하고 날짜당 한 칸을 비움. 1~4 정답만 선택. 성공한 날짜를 하나의 key로 합쳐 기기 중복 수신을 막고 늦게 수신한 유효 날짜도 기록한다. 일반·데일리 결과·streak에는 영향 없음.
 - 외부 입력 길이 최대 4096자. 이미지 20 MiB 및 최대 약 2048px 샘플링, 선택한 공유 이미지로 한정. QR을 우선하고 OCR 텍스트를 편집 화면에 제공. 원본을 별도 저장/서버 업로드하지 않음. SDK1 또는 81자리(0/점은 빈칸)를 기존 유일해 검증으로 확인 후 적용.
-- 앱 학습 화면은 한국어/영어/일본어 신규 라벨 및 타 언어 영어 fallback, 기술 설명은 기존 번역 사용. 네이티브 위젯/워치의 신규 문구는 영어를 기본으로 하며 Android shortcut은 한국어/일본어 추가. 나머지 언어 번역/동적 타입/접근성은 정식 출시 전 확인.
+- 학습 화면 및 네이티브 위젯·워치·단축어의 9개 언어 지원은 §23에서 보완했다. 원어민 감수, 동적 타입 및 접근성은 정식 출시 전 확인.
 - 미니 퀴즈 및 확장에는 광고/후원 SDK를 넣지 않는다. Wear에 Play Services Data Layer 의존성과 Android 폰에 ML Kit 번들 모델 추가로 앱 설치 크기가 달라질 수 있다. 실제 iOS/Android AdMob app ID와 기존 광고 테스트 플래그는 그대로 유지.
 
 ### 21.2 플랫폼 설정 및 직접 검증
@@ -655,3 +656,40 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 - SHARE-02: 결과 화면의 공유를 720×440 PNG 카드(앱명, 완료/난이도, 시간, 오답, 힌트) 및 기존 텍스트 공유로 확장. 이미지 인코딩 실패 시 텍스트 공유. 정답·게임판·개인 식별자 없음. 달력 이미지 및 스토어 링크는 아직 미구현.
 
 검증: 신규 growth_progress 테스트 추가(중복 성공, 월간, 기록 분류, 최장 연속). 알림/공유/빠른 게임/업적을 실기기에서 실행해야 하며 코드 반영만을 의미한다. 특히 iOS 알림 클릭/foreground 전달 및 Android 재부팅/권한 거부/배터리 제한, 기존 기록 출처 이관, 작은 화면 접근성을 검증한다.
+
+
+## 23. 다국어 현지화 및 Android 호환성 (2026-12-02, 코드 반영)
+
+### 23.1 지원 언어 및 적용 범위
+
+- 한국어, 영어, 일본어, 중국어 간체/번체, 스페인어, 프랑스어, 독일어, 브라질 포르투갈어의 9개 언어. 기존 앱 번역 128개 키는 유지하고 신규 Flutter 화면 문구 47개, 네이티브 문구 및 Siri 구문 34개(총 81개 신규 카탈로그 키)를 9개 언어로 제공한다.
+- 학습/한 칸 퀴즈, 빠른 게임, 기록 필터, 업적/주간 목표, 알림 설정, 퍼즐 가져오기, 결과 공유 이미지, 테스트 광고 UI에 적용. 광고 SDK 자체 문구, 로그와 개발 진단 및 OS 제공 문구는 SDK/OS 정책을 따른다. 광고 단위 및 테스트 모드, 게임 규칙과 DB는 변경하지 않는다.
+- Android: 앱 이름, RemoteViews 위젯, 런처 단축어, 알림 제목/본문/채널, 공유 OCR 실패 메시지, Wear OS 미니 퀴즈의 표시/피드백. iOS: Runner, WidgetKit(잠금화면 포함), App Shortcuts/Siri 제목·구문, Share Extension, Watch 앱 및 알림, 앱 표시 이름/카메라 권한 문구의 번역 리소스 연결.
+- 앱 설정의 직접 선택을 우선하며 기기에서 앱에 전달한 언어 순서에 따라 지원 언어를 찾는다. `zh-Hans`/CN은 간체, `zh-Hant`/TW/HK/MO는 번체, 포르투갈어는 브라질식, 나머지 지역 변형은 언어 단위로 매핑한다. 지원 언어가 없으면 영어를 사용한다. 시스템 모드는 OS 언어 변경을 반영한다.
+- 저장된 언어 값이 Snapshot v1에 `language`로 추가되어 앱·동적 홈 위젯·알림 및 공유 확장이 사용자 선택을 따른다. 이전 snapshot은 system으로 처리된다. OS 또는 별도 앱이 관리하는 런처/카메라 권한/위젯 갤러리/Siri 노출 및 워치 언어는 해당 기기/OS 언어에 의존한다. 각 기기의 별도 언어 설정을 강제로 변경하지 않는다. 시스템 언어 변경 후 이미 전달된 알림, launcher 캐시 등의 갱신 시점은 OS 관리 대상이다.
+- 신규 번역 원본: `tool/localization_catalog.tsv`. `python3 tool/generate_localizations.py` 실행 시 Flutter, Android app/Wear, iOS `.lproj` 리소스를 생성한다. 수정 후 `python3 tool/check_native_localizations.py`로 누락 및 참조 검사. 새 문구 추가 시 카탈로그 및 테스트의 기대값, 이 사양서를 함께 갱신한다.
+
+### 23.2 Android 호환성 보완
+
+- 휴대폰 minSdk 23 정책을 유지하고 미니 퍼즐의 UTC 날짜 계산에서 API 24 전용 `Math.floorDiv/floorMod` 호출 제거. API 23에서는 OS가 알림 차단을 직접 적용하며 API 24+에서는 알림 허용 여부를 조회한다.
+- Wear 릴리스 서명 구성은 휴대폰과 동일한 `android/key.properties` 및 동일한 keystore 경로 해석 사용. 설정 없으면 서명된 배포 빌드를 보장하지 않는다. 실제 Google Play App Signing/페어링 및 설치 테스트는 별도 수행한다.
+- Flutter 엔진 해제 시 MethodChannel 및 대기 중인 권한 요청 정리. Android 위젯의 언어 변경 및 동적 문구, 알림 채널 표시명 갱신 보완. 위젯 버튼 라벨의 2줄 표시 허용.
+
+### 23.3 검증 및 출시 수락 조건
+
+- 정적 검사: 81×9 카탈로그 값, 생성 파일 58개 일치, Android app/Wear의 XML 파싱·문자열 참조, iOS 9개 언어별 3종 strings 리소스 및 타깃 참조, Siri 변수 유지 검사 통과. Flutter locale 매핑 및 번역 키 일치 단위 테스트 추가(미실행).
+- 현재 작업 환경에 Flutter/Dart, Android SDK, Xcode가 없어 컴파일·실기기 검증은 미수행 상태다. Android 오류가 없다고 확정하지 않는다. 원어민 감수, 시스템/수동 언어 선택, 앱 재시작 후 유지, 길이가 긴 언어의 UI 줄바꿈, RTL 미지원 언어의 fallback, 위젯/알림/워치/공유 확장 및 기존 게임 저장 검증이 출시 조건이다.
+- Android API 23/24 및 최신 OS, 소형 화면·태블릿, Wear OS 26+와 실제 서명 조건에서 설치·실행 검증. iOS는 실제 Xcode 타깃 빌드 및 위젯/Watch/Share Extension 실행 검증 포함.
+
+```sh
+python3 tool/check_native_localizations.py
+flutter pub get
+dart format lib test tool
+flutter analyze
+flutter test
+flutter build apk --debug
+flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
+(cd android && ./gradlew :wear:assembleDebug)
+# macOS (iOS)
+flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
+```

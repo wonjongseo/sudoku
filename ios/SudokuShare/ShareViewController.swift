@@ -12,12 +12,16 @@ final class ShareViewController: UIViewController {
         super.viewDidLoad()
         view.backgroundColor = .systemBackground
         label.numberOfLines = 0
-        label.text = "Reading shared puzzle…"
-        apply.setTitle("Send to Daily Sudoku", for: .normal)
+        label.font = UIFont.preferredFont(forTextStyle: .body)
+        label.adjustsFontForContentSizeCategory = true
+        label.text = SurfaceStore.localized("native_share_reading")
+        apply.setTitle(SurfaceStore.localized("native_share_send"), for: .normal)
+        apply.titleLabel?.numberOfLines = 0
+        apply.titleLabel?.textAlignment = .center
         apply.isEnabled = false
         apply.addTarget(self, action: #selector(save), for: .touchUpInside)
         let cancel = UIButton(type: .system)
-        cancel.setTitle("Cancel", for: .normal)
+        cancel.setTitle(SurfaceStore.localized("native_cancel"), for: .normal)
         cancel.addTarget(self, action: #selector(close), for: .touchUpInside)
         let stack = UIStackView(arrangedSubviews: [label, apply, cancel])
         stack.axis = .vertical
@@ -63,11 +67,11 @@ final class ShareViewController: UIViewController {
     private func review(_ value: String?) {
         DispatchQueue.main.async {
             guard let value = value, !value.isEmpty, value.count <= 4096 else {
-                self.label.text = "No readable puzzle found. Try sharing an SDK1 code or a clear QR image."
+                self.label.text = SurfaceStore.localized("native_share_error")
                 return
             }
             self.candidate = value
-            self.label.text = "Review and correct this puzzle in Daily Sudoku after opening the app.\n\n" + String(value.prefix(200))
+            self.label.text = SurfaceStore.localized("native_share_review") + "\n\n" + String(value.prefix(200))
             self.apply.isEnabled = true
         }
     }
@@ -78,7 +82,7 @@ final class ShareViewController: UIViewController {
             try SurfaceStore.enqueue(["route": "import", "payload": candidate])
             extensionContext?.completeRequest(returningItems: nil)
         } catch {
-            label.text = "Couldn't save the puzzle. Please open Daily Sudoku and try again."
+            label.text = SurfaceStore.localized("native_share_save_error")
         }
     }
 
