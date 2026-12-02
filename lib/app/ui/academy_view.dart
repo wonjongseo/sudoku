@@ -4,13 +4,6 @@ import '../core/enums/difficulty.dart';
 import '../features/native_surfaces.dart';
 import '../sudoku/engine/sudoku_engine.dart';
 
-String surfaceLabel(BuildContext context, String en, String ko, String ja) =>
-    switch (Localizations.localeOf(context).languageCode) {
-      'ko' => ko,
-      'ja' => ja,
-      _ => en,
-    };
-
 class AcademyView extends StatefulWidget {
   const AcademyView({super.key});
 
@@ -63,19 +56,16 @@ class _AcademyViewState extends State<AcademyView> {
     final hint = step;
     final message = hint == null
         ? (board.contains(0)
-          ? surfaceLabel(context, 'No further logical step.', '추가 논리 단계 없음', '次の論理ステップなし')
-          : surfaceLabel(context, 'Solved! Great work.', '완성! 잘했어요.', '完成！'))
+          ? 'surface_no_step'.tr
+          : 'surface_solved'.tr)
         : hint.explanationKey.tr;
     return Scaffold(
-      appBar: AppBar(title: Text(surfaceLabel(context, 'Sudoku Academy', '스도쿠 학습', '数独アカデミー'))),
+      appBar: AppBar(title: Text('surface_academy_title'.tr)),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(16),
           children: [
-            Text(surfaceLabel(context,
-              'Follow actual solving techniques one step at a time. This practice never counts toward your game records.',
-              '실제 풀이 기법을 한 단계씩 배워 보세요. 연습은 게임 기록에 반영되지 않습니다.',
-              '解法を一手ずつ学びましょう。練習は対局記録に含まれません。')),
+            Text('surface_academy_intro'.tr),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               for (final d in Difficulty.values)
@@ -113,7 +103,7 @@ class _AcademyViewState extends State<AcademyView> {
               ),
             ),
             const SizedBox(height: 12),
-            Text('${surfaceLabel(context, 'Step', '단계', '手順')} ${count + 1}', style: Theme.of(context).textTheme.titleLarge),
+            Text('${'surface_step'.tr} ${count + 1}', style: Theme.of(context).textTheme.titleLarge),
             Text(message),
             if (hint != null && hint.isPlacement)
               Text('R${hint.cells.single ~/ 9 + 1} C${hint.cells.single % 9 + 1} → ${hint.value}'),
@@ -121,9 +111,9 @@ class _AcademyViewState extends State<AcademyView> {
               Text(hint.eliminations.entries.map((e) => 'R${e.key ~/ 9 + 1} C${e.key % 9 + 1}: −${e.value.join(',')}').join(' · ')),
             const SizedBox(height: 12),
             FilledButton(onPressed: hint == null ? null : _advance,
-              child: Text(surfaceLabel(context, 'Apply logical step', '논리 단계 적용', '一手進む'))),
+              child: Text('surface_apply_step'.tr)),
             TextButton(onPressed: () => setState(_reset),
-              child: Text(surfaceLabel(context, 'Restart lesson', '다시 학습', '最初から'))),
+              child: Text('surface_restart_lesson'.tr)),
           ],
         ),
       ),
@@ -148,15 +138,12 @@ class _MicroQuizViewState extends State<MicroQuizView> {
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     return Scaffold(
-      appBar: AppBar(title: Text(surfaceLabel(context, 'Daily mini puzzle', '오늘의 한 칸 퀴즈', '今日のミニ数独'))),
+      appBar: AppBar(title: Text('surface_mini_title'.tr)),
       body: SafeArea(child: ListView(
         padding: const EdgeInsets.all(20),
         children: [
           Text('${widget.quiz.day} · UTC'),
-          Text(surfaceLabel(context,
-            'Fill the blank. Each row, column and 2×2 box contains 1–4.',
-            '빈칸을 채우세요. 가로, 세로, 2×2 구역에 1~4가 한 번씩 들어갑니다.',
-            '空欄を埋めましょう。行・列・2×2ブロックに1〜4が一つずつ入ります。')),
+          Text('surface_mini_intro'.tr),
           const SizedBox(height: 16),
           Center(child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 300),
@@ -190,9 +177,9 @@ class _MicroQuizViewState extends State<MicroQuizView> {
                 ),
               )),
           ]),
-          if (success) Text(surfaceLabel(context, 'Already solved today!', '오늘 퀴즈 완료!', '今日はクリア済み！')),
+          if (success) Text('surface_mini_done'.tr),
           if (guess != null && !success)
-            Text(surfaceLabel(context, 'Try again. Check the missing number in the row.', '다시 도전! 가로줄에서 빠진 숫자를 확인하세요.', 'もう一度！行の足りない数字を確認しましょう。'), style: TextStyle(color: scheme.error)),
+            Text('surface_mini_wrong'.tr, style: TextStyle(color: scheme.error)),
         ],
       )),
     );

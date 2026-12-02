@@ -53,6 +53,14 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
+        surfaceChannel?.setMethodCallHandler(null)
+        surfaceChannel = null
+        reminderRequest?.second?.success(false)
+        reminderRequest = null
+        super.cleanUpFlutterEngine(flutterEngine)
+    }
+
     override fun onNewIntent(intent: Intent) {
         super.onNewIntent(intent)
         setIntent(intent)
@@ -71,7 +79,7 @@ class MainActivity : FlutterActivity() {
                         NativeSurfaces.enqueue(applicationContext, JSONObject().put("route", "import").put("payload", candidate))
                         surfaceChannel?.invokeMethod("actionsReady", null)
                     } else {
-                        Toast.makeText(applicationContext, "No readable Sudoku found. Try a clear QR image.", Toast.LENGTH_LONG).show()
+                        Toast.makeText(applicationContext, NativeSurfaces.localizedContext(applicationContext).getString(R.string.native_recognition_error), Toast.LENGTH_LONG).show()
                     }
                 }
             }

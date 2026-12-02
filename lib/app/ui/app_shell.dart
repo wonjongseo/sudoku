@@ -312,6 +312,7 @@ class _AppShellState extends State<AppShell>
     try {
     await _surface.publish({
       'schemaVersion': 1,
+      'language': language,
       'day': today,
       'normalFilled': _slots['normal']?.board.where((n) => n != 0).length ?? 0,
       'weekCompleted': [for (var i = 6; i >= 0; i--) dailyWins(records).contains(utcDay(_dailyToday.subtract(Duration(days: i))))],
@@ -675,7 +676,7 @@ class _AppShellState extends State<AppShell>
             maxLines: 3,
             decoration: InputDecoration(
               hintText: 'puzzleCode'.tr,
-              helperText: surfaceLabel(context, 'SDK1 code or 81 digits (0 = blank)', 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)', 'SDK1コードまたは81桁（0 = 空欄）'),
+              helperText: 'surface_import_help'.tr,
               helperMaxLines: 2,
             ),
           ),
@@ -1277,12 +1278,12 @@ class _AppShellState extends State<AppShell>
           ),
         ),
         IconButton(
-          tooltip: surfaceLabel(context, 'Academy', '스도쿠 학습', '学習'),
+          tooltip: 'surface_academy'.tr,
           onPressed: _academy,
           icon: const Icon(Icons.school_outlined),
         ),
         PopupMenuButton<String>(
-          tooltip: surfaceLabel(context, 'More puzzles', '추가 퍼즐', '追加パズル'),
+          tooltip: 'surface_more'.tr,
           icon: const Icon(Icons.extension_outlined),
           onSelected: (option) {
             if (option == 'quick') {
@@ -1292,8 +1293,8 @@ class _AppShellState extends State<AppShell>
             }
           },
           itemBuilder: (context) => [
-            PopupMenuItem(value: 'micro', child: Text(surfaceLabel(context, 'Daily mini puzzle', '한 칸 퀴즈', 'ミニ問題'))),
-            PopupMenuItem(value: 'quick', child: Text(surfaceLabel(context, 'Quick Sudoku', '빠른 스도쿠', 'クイック数独'))),
+            PopupMenuItem(value: 'micro', child: Text('surface_mini'.tr)),
+            PopupMenuItem(value: 'quick', child: Text('surface_quick'.tr)),
           ],
         ),
       ],
@@ -1331,7 +1332,7 @@ class _AppShellState extends State<AppShell>
                       _difficultyLabel(continuing!.difficulty),
                       if (showTimer) _time(continuing!.elapsedSeconds),
                       if (continuing!.dailyDate != null) 'daily'.tr,
-                      if (continuing?.origin == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
+                      if (continuing?.origin == 'quick') 'surface_quick_short'.tr,
                     ].join(' · '),
                     theme.textTheme.labelMedium?.copyWith(
                       color: scheme.onPrimaryContainer,
@@ -1648,7 +1649,7 @@ class _AppShellState extends State<AppShell>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                game?.origin == 'quick' ? surfaceLabel(context, 'Quick', '빠른 게임', 'クイック') : (game?.dailyDate != null ? 'daily' : 'play').tr,
+                game?.origin == 'quick' ? 'surface_quick_short'.tr : (game?.dailyDate != null ? 'daily' : 'play').tr,
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -2668,8 +2669,8 @@ class _AppShellState extends State<AppShell>
       painter.paint(canvas, Offset((720 - painter.width) / 2, y));
       painter.dispose();
     }
-    line('Daily Sudoku', 70, 35, FontWeight.w800);
-    line(active.status == 'complete' ? surfaceLabel(context, '✓ Completed', '✓ 완료', '✓ 完成') : 'Sudoku', 132, 40, FontWeight.w800);
+    line('appTitle'.tr, 70, 35, FontWeight.w800);
+    line(active.status == 'complete' ? 'surface_completed'.tr : 'gameOver'.tr, 132, 40, FontWeight.w800);
     line(_difficultyLabel(active.difficulty), 203, 27, FontWeight.w600);
     line(_time(active.elapsedSeconds), 243, 62, FontWeight.w900);
     line('${'mistakes'.tr}: ${active.mistakes}   ·   ${'hints'.tr}: ${active.hints}', 337, 26, FontWeight.w600);
@@ -2703,18 +2704,18 @@ class _AppShellState extends State<AppShell>
         const SizedBox(height: 10),
         DropdownButtonFormField<String>(
           initialValue: _recordFilter,
-          decoration: InputDecoration(labelText: surfaceLabel(context, 'Record filter', '기록 필터', '記録フィルター')),
+          decoration: InputDecoration(labelText: 'surface_filter'.tr),
           items: [
             for (final item in [
-              ('classic', surfaceLabel(context, 'Classic (excludes quick)', '클래식 (빠른 게임 제외)', 'クラシック')),
-              ('all', surfaceLabel(context, 'All results', '모든 기록', 'すべて')),
+              ('classic', 'surface_classic'.tr),
+              ('all', 'surface_all'.tr),
               ('daily', 'daily'.tr),
-              ('normal', surfaceLabel(context, 'Normal / legacy', '일반 / 이전 기록', '通常・旧記録')),
-              ('quick', surfaceLabel(context, 'Quick', '빠른 스도쿠', 'クイック')),
+              ('normal', 'surface_normal'.tr),
+              ('quick', 'surface_quick_short'.tr),
               ('import', 'importCode'.tr),
-              ('practice', surfaceLabel(context, 'Practice', '연습', '練習')),
-              ('clean', surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
-              ('noHint', surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
+              ('practice', 'surface_practice'.tr),
+              ('clean', 'surface_clean'.tr),
+              ('noHint', 'surface_no_hint'.tr),
               for (final d in Difficulty.values) (d.name, _difficultyLabel(d)),
             ]) DropdownMenuItem(value: item.$1, child: Text(item.$2)),
           ],
@@ -2849,10 +2850,10 @@ class _AppShellState extends State<AppShell>
                 ),
                 subtitle: Text([
                   '${DateTime.parse(e['date']).toLocal()}',
-                  if (e['origin'] == 'quick') surfaceLabel(context, 'Quick', '빠른 게임', 'クイック'),
+                  if (e['origin'] == 'quick') 'surface_quick_short'.tr,
                   if (e['origin'] == 'import') 'importCode'.tr,
                   if (e['dailyDate'] != null) 'daily'.tr,
-                  if (e['practiceMode'] == true) surfaceLabel(context, 'Practice', '연습', '練習'),
+                  if (e['practiceMode'] == true) 'surface_practice'.tr,
                 ].join(' · ')),
                 trailing: Text('${'mistakes'.tr} ${e['mistakes']}'),
                 onTap: e['frames'] is List ? () => _replay(e) : null,
@@ -2887,24 +2888,24 @@ class _AppShellState extends State<AppShell>
   Widget _achievementCard() {
     final stats = GrowthProgress(records, _dailyToday);
     final badges = [
-      ('first', Icons.emoji_events, surfaceLabel(context, 'First win', '첫 승리', '初勝利')),
-      ('clean', Icons.check_circle, surfaceLabel(context, 'No mistakes', '무오답', 'ミスなし')),
-      ('noHint', Icons.lightbulb_outline, surfaceLabel(context, 'No hints', '무힌트', 'ヒントなし')),
-      ('three', Icons.local_fire_department, surfaceLabel(context, '3-day streak', '3일 연속', '3日連続')),
-      ('seven', Icons.auto_awesome, surfaceLabel(context, '7-day streak', '7일 연속', '7日連続')),
-      ('expert', Icons.workspace_premium, surfaceLabel(context, 'Expert win', '최상 승리', '上級クリア')),
+      ('first', Icons.emoji_events, 'surface_first'.tr),
+      ('clean', Icons.check_circle, 'surface_clean'.tr),
+      ('noHint', Icons.lightbulb_outline, 'surface_no_hint'.tr),
+      ('three', Icons.local_fire_department, 'surface_three'.tr),
+      ('seven', Icons.auto_awesome, 'surface_seven'.tr),
+      ('expert', Icons.workspace_premium, 'surface_expert'.tr),
     ];
     return Card(
       child: Padding(
         padding: const EdgeInsets.all(16),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-          Text(surfaceLabel(context, 'Achievements', '업적', '実績'), style: Theme.of(context).textTheme.titleLarge),
+          Text('surface_achievements'.tr, style: Theme.of(context).textTheme.titleLarge),
           const SizedBox(height: 8),
-          Text('${surfaceLabel(context, 'This month', '이번 달', '今月')} · ${stats.month}/${stats.monthTotal}'),
+          Text('${'surface_month'.tr} · ${stats.month}/${stats.monthTotal}'),
           const SizedBox(height: 6),
           LinearProgressIndicator(value: stats.month / stats.monthTotal),
           const SizedBox(height: 12),
-          Text('${surfaceLabel(context, 'Last 7 days', '최근 7일', '過去7日')} · ${stats.week}/$_weeklyGoal'),
+          Text('${'surface_week'.tr} · ${stats.week}/$_weeklyGoal'),
           const SizedBox(height: 6),
           LinearProgressIndicator(value: (stats.week / _weeklyGoal).clamp(0.0, 1.0).toDouble()),
           Wrap(spacing: 8, children: [
@@ -3137,10 +3138,7 @@ class _AppShellState extends State<AppShell>
         setState(() => _reminderMinutes = minutes);
         await _save();
       } else {
-        Get.snackbar('appTitle'.tr, surfaceLabel(context,
-          'Enable notification permission in system settings.',
-          '시스템 설정에서 알림 권한을 허용해 주세요.',
-          'システム設定で通知を許可してください。'));
+        Get.snackbar('appTitle'.tr, 'surface_permission'.tr);
       }
     } finally {
       _modal = false;
@@ -3201,7 +3199,7 @@ class _AppShellState extends State<AppShell>
           widget.onLocale(v);
           Get.updateLocale(
             v == 'system'
-                ? (Get.deviceLocale ?? const Locale('en'))
+                ? AppTranslations.resolveLocale(WidgetsBinding.instance.platformDispatcher.locales)
                 : appLocale(v),
           );
           _save();
@@ -3300,8 +3298,8 @@ class _AppShellState extends State<AppShell>
       ),
       SwitchListTile(
         key: const ValueKey('dailyReminder'),
-        title: Text(surfaceLabel(context, 'Daily reminder', '데일리 알림', '毎日の通知')),
-        subtitle: Text(surfaceLabel(context, 'Local time · optional', '현지 시간 · 선택 사항', '現地時間・任意')),
+        title: Text('surface_reminder'.tr),
+        subtitle: Text('surface_local_time'.tr),
         value: _reminderMinutes != null,
         onChanged: _reminder,
       ),

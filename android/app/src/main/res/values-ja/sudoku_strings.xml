@@ -1,0 +1,34 @@
+<resources>
+    <string name="native_app_name">デイリースドク</string>
+    <string name="native_today">今日のパズル</string>
+    <string name="native_open_today">今日のパズルを開く</string>
+    <string name="native_daily_complete">今日の数独完了 ✓</string>
+    <string name="native_daily_playing">今日の数独をプレイ中</string>
+    <string name="native_daily_retry">今日のパズルに再挑戦</string>
+    <string name="native_daily">デイリー</string>
+    <string name="native_resume">続きから</string>
+    <string name="native_mini">ミニ数独</string>
+    <string name="native_mini_complete">ミニ数独クリア ✓</string>
+    <string name="native_retry">もう一度</string>
+    <string name="native_streak">連続記録</string>
+    <string name="native_solve">解く</string>
+    <string name="native_shortcut_daily">今日の数独</string>
+    <string name="native_shortcut_resume">続きから</string>
+    <string name="native_shortcut_academy">数独学習</string>
+    <string name="native_reminder_channel">毎日の数独通知</string>
+    <string name="native_reminder_body">今日のパズルが用意できました。</string>
+    <string name="native_recognition_error">数独を読み取れませんでした。鮮明なQR画像をお試しください。</string>
+    <string name="native_share_reading">共有パズルを読み取り中…</string>
+    <string name="native_share_send">デイリースドクに送る</string>
+    <string name="native_cancel">キャンセル</string>
+    <string name="native_share_error">読み取れるパズルがありません。SDK1コードか鮮明なQR画像を共有してください。</string>
+    <string name="native_share_review">デイリースドクを開き、パズルを確認・修正してください。</string>
+    <string name="native_share_save_error">パズルを保存できません。デイリースドクを開いて再度お試しください。</string>
+    <string name="native_watch_title">毎日ミニ数独</string>
+    <string name="native_watch_done">お見事！✓</string>
+    <string name="native_widget_description">デイリー挑戦・連続記録・ミニ数独。</string>
+    <string name="native_answer_intent">ミニ数独に回答</string>
+    <string name="native_day">日付</string>
+    <string name="native_answer">答え</string>
+    <string name="native_camera">数独パズルのQRコードを読み取ります。カメラ画像は保存されません。</string>
+</resources>

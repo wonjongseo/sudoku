@@ -5,7 +5,7 @@
     <uses-permission android:name="android.permission.CAMERA" />
     <uses-feature android:name="android.hardware.camera" android:required="false" />
     <application
-        android:label="Daily Sudoku"
+        android:label="@string/native_app_name"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <meta-data android:name="com.google.android.gms.ads.APPLICATION_ID" android:value="${adMobAppId}" />
@@ -38,9 +38,10 @@
                 <data android:mimeType="image/*"/>
             </intent-filter>
         </activity>
-        <receiver android:name=".SudokuWidget" android:exported="false" android:label="Daily Sudoku">
+        <receiver android:name=".SudokuWidget" android:exported="false" android:label="@string/native_app_name">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE"/>
+                <action android:name="android.intent.action.LOCALE_CHANGED"/>
             </intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/sudoku_widget_info"/>
         </receiver>

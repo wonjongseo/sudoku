@@ -36,8 +36,9 @@ class WatchActivity : Activity() {
         if (day != date.toString()) {
             day = date.toString()
             val seed = date.toEpochDay().toInt()
-            board = IntArray(16) { i -> (i / 4 * 2 + i / 4 / 2 + i % 4 + seed % 4) % 4 + 1 }
-            val hole = seed % 16
+            val offset = ((seed % 4) + 4) % 4
+            board = IntArray(16) { i -> (i / 4 * 2 + i / 4 / 2 + i % 4 + offset) % 4 + 1 }
+            val hole = ((seed % 16) + 16) % 16
             answer = board[hole]
             board[hole] = 0
             solved = prefs.getBoolean("solved:$day", false)
@@ -87,7 +88,7 @@ class WatchActivity : Activity() {
             textSize = size
             gravity = Gravity.CENTER
         }
-        body.addView(label("Daily mini", 16f))
+        body.addView(label(getString(R.string.native_watch_title), 16f))
         for (r in 0..3) {
             val row = LinearLayout(this).apply { gravity = Gravity.CENTER }
             for (c in 0..3) {
@@ -109,7 +110,7 @@ class WatchActivity : Activity() {
             answers.addView(button, LinearLayout.LayoutParams(0, -2, 1f))
         }
         body.addView(answers)
-        body.addView(label(if (solved) "Great work! ✓" else if (wrong) "Try again" else day, 12f))
+        body.addView(label(if (solved) getString(R.string.native_watch_done) else if (wrong) getString(R.string.native_retry) else day, 12f))
         setContentView(ScrollView(this).apply { addView(body) })
     }
 }

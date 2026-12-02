@@ -1,0 +1,34 @@
+<resources>
+    <string name="native_app_name">Daily Sudoku</string>
+    <string name="native_today">Today\'s puzzle</string>
+    <string name="native_open_today">Open today\'s puzzle</string>
+    <string name="native_daily_complete">Daily completed ✓</string>
+    <string name="native_daily_playing">Daily in progress</string>
+    <string name="native_daily_retry">Try today\'s puzzle again</string>
+    <string name="native_daily">Daily</string>
+    <string name="native_resume">Resume</string>
+    <string name="native_mini">Mini puzzle</string>
+    <string name="native_mini_complete">Mini puzzle complete ✓</string>
+    <string name="native_retry">Try again</string>
+    <string name="native_streak">Streak</string>
+    <string name="native_solve">Solve</string>
+    <string name="native_shortcut_daily">Daily puzzle</string>
+    <string name="native_shortcut_resume">Resume puzzle</string>
+    <string name="native_shortcut_academy">Sudoku academy</string>
+    <string name="native_reminder_channel">Daily Sudoku reminders</string>
+    <string name="native_reminder_body">Today\'s puzzle is ready.</string>
+    <string name="native_recognition_error">No readable Sudoku found. Try a clear QR image.</string>
+    <string name="native_share_reading">Reading shared puzzle…</string>
+    <string name="native_share_send">Send to Daily Sudoku</string>
+    <string name="native_cancel">Cancel</string>
+    <string name="native_share_error">No readable puzzle found. Try sharing an SDK1 code or a clear QR image.</string>
+    <string name="native_share_review">Open Daily Sudoku to review and correct this puzzle.</string>
+    <string name="native_share_save_error">Couldn\'t save the puzzle. Open Daily Sudoku and try again.</string>
+    <string name="native_watch_title">Daily mini</string>
+    <string name="native_watch_done">Great work! ✓</string>
+    <string name="native_widget_description">Daily challenge, streak and mini puzzle.</string>
+    <string name="native_answer_intent">Answer mini Sudoku</string>
+    <string name="native_day">Day</string>
+    <string name="native_answer">Answer</string>
+    <string name="native_camera">Scan Sudoku puzzle QR codes. Camera images are not stored.</string>
+</resources>

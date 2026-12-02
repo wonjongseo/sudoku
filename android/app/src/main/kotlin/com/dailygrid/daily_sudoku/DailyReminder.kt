@@ -23,6 +23,9 @@ object DailyReminder {
     )
     fun allowed(context: Context): Boolean {
         if (Build.VERSION.SDK_INT >= 33 && context.checkSelfPermission(Manifest.permission.POST_NOTIFICATIONS) != PackageManager.PERMISSION_GRANTED) return false
+        // The framework permission query was added in API 24. On API 23,
+        // Android itself enforces any user-disabled notifications.
+        if (Build.VERSION.SDK_INT < 24) return true
         return (context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager).areNotificationsEnabled()
     }
     fun configure(context: Context, minutes: Int?): Boolean {
@@ -48,6 +51,14 @@ object DailyReminder {
         // Best-effort local scheduling. No exact-alarm or background service permission.
         alarm.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, next.timeInMillis, pending)
     }
+    fun refreshChannel(context: Context) {
+        if (Build.VERSION.SDK_INT < 26) return
+        val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val existing = manager.getNotificationChannel(CHANNEL) ?: return
+        existing.name = NativeSurfaces.localizedContext(context).getString(R.string.native_reminder_channel)
+        manager.createNotificationChannel(existing)
+    }
+
     fun deliver(context: Context) {
         reschedule(context)
         if (!allowed(context) || prefs(context).getInt("minutes", -1) < 0) return
@@ -56,15 +67,16 @@ object DailyReminder {
         val snapshot = NativeSurfaces.snapshot(context)
         if (snapshot.optString("day") == NativeSurfaces.today() && snapshot.optString("dailyStatus") == "completed") return
         val manager = context.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+        val localized = NativeSurfaces.localizedContext(context)
         if (Build.VERSION.SDK_INT >= 26) manager.createNotificationChannel(
-            NotificationChannel(CHANNEL, "Daily Sudoku", NotificationManager.IMPORTANCE_DEFAULT)
+            NotificationChannel(CHANNEL, localized.getString(R.string.native_reminder_channel), NotificationManager.IMPORTANCE_DEFAULT)
         )
         val pending = PendingIntent.getActivity(context, 394, NativeSurfaces.routeIntent(context, "daily"),
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
         @Suppress("DEPRECATION")
         val builder = if (Build.VERSION.SDK_INT >= 26) Notification.Builder(context, CHANNEL) else Notification.Builder(context)
         manager.notify(394, builder.setSmallIcon(android.R.drawable.ic_dialog_info)
-            .setContentTitle("Daily Sudoku").setContentText("Today's puzzle is ready.")
+            .setContentTitle(localized.getString(R.string.native_app_name)).setContentText(localized.getString(R.string.native_reminder_body))
             .setAutoCancel(true).setContentIntent(pending).build())
         prefs(context).edit().putString("delivered", localDay).apply()
     }

@@ -1,0 +1,82 @@
+key	en	ko	ja	zh_CN	zh_TW	es	fr	de	pt_BR
+surface_import_help	SDK1 code or 81 digits (0 = blank)	SDK1 코드 또는 숫자 81개 (0 = 빈칸)	SDK1コードまたは81桁（0 = 空欄）	SDK1 代码或 81 位数字（0 = 空格）	SDK1 代碼或 81 位數字（0 = 空格）	Código SDK1 u 81 dígitos (0 = vacío)	Code SDK1 ou 81 chiffres (0 = vide)	SDK1-Code oder 81 Ziffern (0 = leer)	Código SDK1 ou 81 dígitos (0 = vazio)
+surface_academy	Academy	스도쿠 학습	学習	数独课堂	數獨課堂	Academia	Académie	Lernbereich	Academia
+surface_more	More puzzles	추가 퍼즐	追加パズル	更多谜题	更多謎題	Más puzles	Autres grilles	Weitere Rätsel	Mais desafios
+surface_mini	Daily mini puzzle	한 칸 퀴즈	ミニ数独	每日迷你数独	每日迷你數獨	Minisudoku diario	Mini-sudoku quotidien	Tägliches Mini-Sudoku	Minissudoku diário
+surface_quick	Quick Sudoku	빠른 스도쿠	クイック数独	快速数独	快速數獨	Sudoku rápido	Sudoku rapide	Schnelles Sudoku	Sudoku rápido
+surface_quick_short	Quick	빠른 게임	クイック	快速	快速	Rápido	Rapide	Schnell	Rápido
+surface_completed	✓ Completed	✓ 완료	✓ 完成	✓ 已完成	✓ 已完成	✓ Completado	✓ Terminé	✓ Abgeschlossen	✓ Concluído
+surface_filter	Record filter	기록 필터	記録フィルター	记录筛选	記錄篩選	Filtro de registros	Filtrer les résultats	Ergebnisse filtern	Filtro de resultados
+surface_classic	Classic (excludes quick)	클래식 (빠른 게임 제외)	クラシック（クイック以外）	经典（不含快速）	經典（不含快速）	Clásico (sin rápido)	Classique (hors rapide)	Klassisch (ohne Schnellspiel)	Clássico (sem rápido)
+surface_all	All results	모든 기록	すべての記録	所有记录	所有記錄	Todos los resultados	Tous les résultats	Alle Ergebnisse	Todos os resultados
+surface_normal	Normal / legacy	일반 / 이전 기록	通常・旧記録	普通 / 旧记录	一般 / 舊記錄	Normal / anteriores	Normal / anciens	Normal / frühere	Normal / anteriores
+surface_practice	Practice	연습	練習	练习	練習	Práctica	Entraînement	Übung	Prática
+surface_clean	No mistakes	무오답	ミスなし	零错误	零錯誤	Sin errores	Sans erreur	Fehlerfrei	Sem erros
+surface_no_hint	No hints	무힌트	ヒントなし	无提示	無提示	Sin pistas	Sans indice	Ohne Hinweise	Sem dicas
+surface_first	First win	첫 승리	初勝利	首次获胜	首次獲勝	Primera victoria	Première victoire	Erster Sieg	Primeira vitória
+surface_three	3-day streak	3일 연속	3日連続	连续 3 天	連續 3 天	Racha de 3 días	Série de 3 jours	3 Tage in Folge	3 dias seguidos
+surface_seven	7-day streak	7일 연속	7日連続	连续 7 天	連續 7 天	Racha de 7 días	Série de 7 jours	7 Tage in Folge	7 dias seguidos
+surface_expert	Expert win	최상 승리	最上級クリア	专家级获胜	專家級獲勝	Victoria en experto	Victoire expert	Experten-Sieg	Vitória no especialista
+surface_achievements	Achievements	업적	実績	成就	成就	Logros	Succès	Erfolge	Conquistas
+surface_month	This month	이번 달	今月	本月	本月	Este mes	Ce mois	Diesen Monat	Este mês
+surface_week	Last 7 days	최근 7일	過去7日	过去 7 天	過去 7 天	Últimos 7 días	7 derniers jours	Letzte 7 Tage	Últimos 7 dias
+surface_permission	Enable notification permission in system settings.	시스템 설정에서 알림 권한을 허용해 주세요.	システム設定で通知を許可してください。	请在系统设置中允许通知。	請在系統設定中允許通知。	Permite las notificaciones en los ajustes del sistema.	Autorisez les notifications dans les réglages système.	Erlaube Benachrichtigungen in den Systemeinstellungen.	Permita notificações nas configurações do sistema.
+surface_reminder	Daily reminder	데일리 알림	毎日の通知	每日提醒	每日提醒	Recordatorio diario	Rappel quotidien	Tägliche Erinnerung	Lembrete diário
+surface_local_time	Local time · optional	현지 시간 · 선택 사항	現地時間・任意	本地时间 · 可选	本地時間 · 選用	Hora local · opcional	Heure locale · facultatif	Ortszeit · optional	Hora local · opcional
+surface_no_step	No further logical step.	추가 논리 단계가 없어요.	次の論理ステップはありません。	没有更多逻辑步骤。	沒有更多邏輯步驟。	No hay más pasos lógicos.	Aucune étape logique supplémentaire.	Kein weiterer logischer Schritt.	Não há mais passos lógicos.
+surface_solved	Solved! Great work.	완성! 잘했어요.	完成！お見事です。	解开了！真棒。	解開了！真棒。	¡Resuelto! Buen trabajo.	Résolu ! Bravo.	Gelöst! Gut gemacht.	Resolvido! Muito bem.
+surface_academy_title	Sudoku Academy	스도쿠 학습	数独アカデミー	数独课堂	數獨課堂	Academia de sudoku	Académie du sudoku	Sudoku-Lernbereich	Academia de sudoku
+surface_academy_intro	Follow actual solving techniques one step at a time. This practice never counts toward your game records.	실제 풀이 기법을 한 단계씩 배워 보세요. 이 연습은 게임 기록에 반영되지 않습니다.	実際の解法を一手ずつ学びましょう。この練習は対局記録に含まれません。	逐步学习实际解题技巧。练习不会计入游戏记录。	逐步學習實際解題技巧。練習不會計入遊戲記錄。	Aprende técnicas de resolución paso a paso. Esta práctica no cuenta en tus registros.	Apprenez les techniques de résolution étape par étape. Cet entraînement ne compte pas dans vos résultats.	Lerne echte Lösungsstrategien Schritt für Schritt. Diese Übung zählt nicht zu deinen Spielergebnissen.	Aprenda técnicas reais passo a passo. Esta prática não conta nos seus resultados.
+surface_step	Step	단계	手順	步骤	步驟	Paso	Étape	Schritt	Etapa
+surface_apply_step	Apply logical step	논리 단계 적용	一手進む	应用逻辑步骤	套用邏輯步驟	Aplicar paso lógico	Appliquer cette étape	Logischen Schritt anwenden	Aplicar passo lógico
+surface_restart_lesson	Restart lesson	다시 학습	最初から	重新学习	重新學習	Reiniciar lección	Recommencer la leçon	Lektion neu starten	Reiniciar lição
+surface_mini_title	Daily mini puzzle	오늘의 한 칸 퀴즈	今日のミニ数独	每日迷你数独	每日迷你數獨	Minisudoku diario	Mini-sudoku quotidien	Tägliches Mini-Sudoku	Minissudoku diário
+surface_mini_intro	Fill the blank. Each row, column and 2×2 box contains 1–4.	빈칸을 채우세요. 가로, 세로, 2×2 구역에 1~4가 한 번씩 들어갑니다.	空欄を埋めましょう。行・列・2×2ブロックに1〜4が一つずつ入ります。	填入空格。每行、每列及每个 2×2 宫内各有 1–4。	填入空格。每列、每行及每個 2×2 宮內各有 1–4。	Rellena la casilla. Cada fila, columna y bloque 2×2 contiene del 1 al 4.	Remplissez la case vide. Chaque ligne, colonne et bloc 2×2 contient les chiffres de 1 à 4.	Fülle das freie Feld aus. Jede Zeile, Spalte und jeder 2×2-Block enthält 1–4.	Preencha a casa vazia. Cada linha, coluna e bloco 2×2 contém os números de 1 a 4.
+surface_mini_done	Already solved today!	오늘 퀴즈 완료!	今日はクリア済み！	今天已完成！	今天已完成！	¡Ya resuelto hoy!	Déjà résolu aujourd’hui !	Heute schon gelöst!	Já resolvido hoje!
+surface_mini_wrong	Try again. Check the missing number in the row.	다시 도전! 가로줄에서 빠진 숫자를 확인하세요.	もう一度！行の足りない数字を確認しましょう。	再试一次，检查这一行缺少哪个数字。	再試一次，檢查這一列缺少哪個數字。	Inténtalo de nuevo. Busca el número que falta en la fila.	Réessayez. Cherchez le chiffre manquant dans la ligne.	Versuche es erneut. Prüfe, welche Zahl in der Zeile fehlt.	Tente novamente. Veja qual número falta na linha.
+native_app_name	Daily Sudoku	매일 스도쿠	デイリースドク	每日数独	每日數獨	Sudoku diario	Sudoku quotidien	Tägliches Sudoku	Sudoku diário
+native_today	Today's puzzle	오늘의 퍼즐	今日のパズル	今日谜题	今日謎題	Puzle de hoy	Grille du jour	Heutiges Rätsel	Desafio de hoje
+native_open_today	Open today's puzzle	오늘의 퍼즐 열기	今日のパズルを開く	打开今日谜题	開啟今日謎題	Abrir puzle de hoy	Ouvrir la grille du jour	Heutiges Rätsel öffnen	Abrir desafio de hoje
+native_daily_complete	Daily completed ✓	데일리 완료 ✓	今日の数独完了 ✓	今日已完成 ✓	今日已完成 ✓	Diario completado ✓	Grille du jour terminée ✓	Tagesrätsel geschafft ✓	Diário concluído ✓
+native_daily_playing	Daily in progress	데일리 진행 중	今日の数独をプレイ中	今日进行中	今日進行中	Diario en curso	Grille du jour en cours	Tagesrätsel läuft	Diário em andamento
+native_daily_retry	Try today's puzzle again	오늘 퍼즐 다시 도전	今日のパズルに再挑戦	重试今日谜题	重試今日謎題	Reintentar puzle de hoy	Réessayer la grille du jour	Tagesrätsel erneut versuchen	Tentar desafio de hoje novamente
+native_daily	Daily	데일리	デイリー	每日	每日	Diario	Quotidien	Täglich	Diário
+native_resume	Resume	이어하기	続きから	继续	繼續	Continuar	Reprendre	Fortsetzen	Continuar
+native_mini	Mini puzzle	한 칸 퀴즈	ミニ数独	迷你数独	迷你數獨	Minisudoku	Mini-sudoku	Mini-Sudoku	Minissudoku
+native_mini_complete	Mini puzzle complete ✓	한 칸 퀴즈 완료 ✓	ミニ数独クリア ✓	迷你数独完成 ✓	迷你數獨完成 ✓	Minisudoku completado ✓	Mini-sudoku terminé ✓	Mini-Sudoku gelöst ✓	Minissudoku concluído ✓
+native_retry	Try again	다시 도전	もう一度	再试一次	再試一次	Reintentar	Réessayer	Erneut versuchen	Tentar novamente
+native_streak	Streak	연속 기록	連続記録	连续天数	連續天數	Racha	Série	Serie	Sequência
+native_solve	Solve	풀기	解く	解题	解題	Resolver	Résoudre	Lösen	Resolver
+native_shortcut_daily	Daily puzzle	오늘의 스도쿠	今日の数独	每日数独	每日數獨	Sudoku diario	Sudoku du jour	Tagesrätsel	Sudoku diário
+native_shortcut_resume	Resume puzzle	이어하기	続きから	继续谜题	繼續謎題	Continuar sudoku	Reprendre le sudoku	Rätsel fortsetzen	Continuar sudoku
+native_shortcut_academy	Sudoku academy	스도쿠 학습	数独学習	数独课堂	數獨課堂	Academia de sudoku	Académie Sudoku	Sudoku lernen	Academia de sudoku
+native_reminder_channel	Daily Sudoku reminders	매일 스도쿠 알림	毎日の数独通知	每日数独提醒	每日數獨提醒	Recordatorios diarios	Rappels quotidiens	Tägliche Erinnerungen	Lembretes diários
+native_reminder_body	Today's puzzle is ready.	오늘의 퍼즐이 준비됐어요.	今日のパズルが用意できました。	今日的谜题已准备好。	今日的謎題已準備好。	Tu puzle de hoy está listo.	La grille du jour est prête.	Dein heutiges Rätsel ist bereit.	O desafio de hoje está pronto.
+native_recognition_error	No readable Sudoku found. Try a clear QR image.	읽을 수 있는 스도쿠가 없어요. 선명한 QR 이미지를 사용해 주세요.	数独を読み取れませんでした。鮮明なQR画像をお試しください。	未找到可读取的数独。请使用清晰的二维码图片。	未找到可讀取的數獨。請使用清晰的 QR Code 圖片。	No se pudo leer el sudoku. Prueba con una imagen QR nítida.	Aucun sudoku lisible. Essayez une image QR nette.	Kein lesbares Sudoku gefunden. Versuche ein klares QR-Bild.	Nenhum sudoku legível. Tente uma imagem QR nítida.
+native_share_reading	Reading shared puzzle…	공유한 퍼즐을 읽는 중…	共有パズルを読み取り中…	正在读取共享谜题…	正在讀取分享謎題…	Leyendo el puzle compartido…	Lecture de la grille partagée…	Geteiltes Rätsel wird gelesen…	Lendo o desafio compartilhado…
+native_share_send	Send to Daily Sudoku	매일 스도쿠로 보내기	デイリースドクに送る	发送到每日数独	傳送至每日數獨	Enviar a Sudoku diario	Envoyer vers Sudoku quotidien	An Tägliches Sudoku senden	Enviar ao Sudoku diário
+native_cancel	Cancel	취소	キャンセル	取消	取消	Cancelar	Annuler	Abbrechen	Cancelar
+native_share_error	No readable puzzle found. Try sharing an SDK1 code or a clear QR image.	읽을 수 있는 퍼즐이 없어요. SDK1 코드나 선명한 QR 이미지를 공유해 주세요.	読み取れるパズルがありません。SDK1コードか鮮明なQR画像を共有してください。	未找到可读取的谜题。请分享 SDK1 代码或清晰的二维码图片。	未找到可讀取的謎題。請分享 SDK1 代碼或清晰的 QR Code 圖片。	No se pudo leer el puzle. Comparte un código SDK1 o una imagen QR nítida.	Aucune grille lisible. Partagez un code SDK1 ou une image QR nette.	Kein lesbares Rätsel. Teile einen SDK1-Code oder ein klares QR-Bild.	Nenhum desafio legível. Compartilhe um código SDK1 ou uma imagem QR nítida.
+native_share_review	Open Daily Sudoku to review and correct this puzzle.	매일 스도쿠 앱을 열어 퍼즐을 확인하고 수정해 주세요.	デイリースドクを開き、パズルを確認・修正してください。	打开每日数独来检查并修正此谜题。	開啟每日數獨來確認並修正此謎題。	Abre Sudoku diario para revisar y corregir este puzle.	Ouvrez Sudoku quotidien pour vérifier et corriger la grille.	Öffne Tägliches Sudoku, um das Rätsel zu prüfen und zu korrigieren.	Abra Sudoku diário para revisar e corrigir o desafio.
+native_share_save_error	Couldn't save the puzzle. Open Daily Sudoku and try again.	퍼즐을 저장하지 못했어요. 매일 스도쿠를 열고 다시 시도해 주세요.	パズルを保存できません。デイリースドクを開いて再度お試しください。	无法保存谜题。请打开每日数独后重试。	無法儲存謎題。請開啟每日數獨後重試。	No se pudo guardar. Abre Sudoku diario e inténtalo de nuevo.	Impossible d’enregistrer la grille. Ouvrez Sudoku quotidien et réessayez.	Rätsel konnte nicht gespeichert werden. Öffne Tägliches Sudoku und versuche es erneut.	Não foi possível salvar. Abra Sudoku diário e tente novamente.
+native_watch_title	Daily mini	매일 한 칸	毎日ミニ数独	每日迷你数独	每日迷你數獨	Minisudoku diario	Mini-sudoku du jour	Tägliches Mini-Sudoku	Minissudoku diário
+native_watch_done	Great work! ✓	잘했어요! ✓	お見事！✓	太棒了！✓	太棒了！✓	¡Buen trabajo! ✓	Bravo ! ✓	Gut gemacht! ✓	Muito bem! ✓
+native_widget_description	Daily challenge, streak and mini puzzle.	데일리 도전, 연속 기록, 한 칸 퀴즈.	デイリー挑戦・連続記録・ミニ数独。	每日挑战、连续天数及迷你数独。	每日挑戰、連續天數及迷你數獨。	Desafío diario, racha y minisudoku.	Défi quotidien, série et mini-sudoku.	Tagesrätsel, Serie und Mini-Sudoku.	Desafio diário, sequência e minissudoku.
+native_answer_intent	Answer mini Sudoku	한 칸 퀴즈 답하기	ミニ数独に回答	回答迷你数独	回答迷你數獨	Responder minisudoku	Répondre au mini-sudoku	Mini-Sudoku beantworten	Responder minissudoku
+native_day	Day	날짜	日付	日期	日期	Día	Jour	Tag	Dia
+native_answer	Answer	정답	答え	答案	答案	Respuesta	Réponse	Antwort	Resposta
+native_camera	Scan Sudoku puzzle QR codes. Camera images are not stored.	스도쿠 퍼즐 QR 코드를 스캔합니다. 카메라 이미지는 저장하지 않습니다.	数独パズルのQRコードを読み取ります。カメラ画像は保存されません。	扫描数独谜题二维码，不会保存相机图像。	掃描數獨謎題 QR Code，不會儲存相機影像。	Escanea códigos QR de sudoku. No se guardan imágenes de la cámara.	Scanner les codes QR de sudoku. Les images de la caméra ne sont pas conservées.	Sudoku-QR-Codes scannen. Kamerabilder werden nicht gespeichert.	Escaneie códigos QR de sudoku. As imagens da câmera não são armazenadas.
+phrase_daily	Today's puzzle in ${applicationName}	${applicationName}에서 오늘 퍼즐 열기	${applicationName}で今日のパズルを開く	在${applicationName}中打开今日谜题	在${applicationName}中開啟今日謎題	Puzle de hoy en ${applicationName}	Grille du jour dans ${applicationName}	Heutiges Rätsel in ${applicationName}	Desafio de hoje no ${applicationName}
+phrase_resume	Resume ${applicationName}	${applicationName} 이어하기	${applicationName}を続ける	继续${applicationName}	繼續${applicationName}	Continuar ${applicationName}	Reprendre ${applicationName}	${applicationName} fortsetzen	Continuar ${applicationName}
+surface_ad_test_title	Ad test (developer)	광고 테스트 (개발용)	広告テスト（開発用）	广告测试（开发用）	廣告測試（開發用）	Prueba de anuncios (desarrollo)	Test publicitaire (développement)	Anzeigentest (Entwicklung)	Teste de anúncios (desenvolvimento)
+surface_ad_test_ready	SDK connected · Google test ads	SDK 연결 완료 · Google 테스트 광고	SDK 接続済み · Google テスト広告	SDK 已连接 · Google 测试广告	SDK 已連線 · Google 測試廣告	SDK conectado · anuncios de prueba de Google	SDK connecté · annonces de test Google	SDK verbunden · Google-Testanzeigen	SDK conectado · anúncios de teste do Google
+surface_ad_test_waiting	Waiting for SDK connection	SDK 연결 대기 중	SDK 接続待ち	正在等待 SDK 连接	等待 SDK 連線	Esperando la conexión del SDK	En attente de connexion du SDK	Warten auf SDK-Verbindung	Aguardando conexão do SDK
+surface_ad_test_banner	Banner: check the Test Ad label at the bottom.	배너: 화면 하단의 Test Ad 표시를 확인하세요.	バナー：画面下部の Test Ad 表示を確認してください。	横幅：请确认屏幕底部的 Test Ad 标记。	橫幅：請確認畫面下方的 Test Ad 標示。	Banner: comprueba la etiqueta Test Ad abajo.	Bannière : vérifiez le libellé Test Ad en bas.	Banner: Prüfe den Hinweis Test Ad unten.	Banner: confira o rótulo Test Ad na parte inferior.
+surface_ad_test_rewarded	Rewarded ad: use the button below to test.	보상형: 아래 버튼으로 즉시 확인할 수 있습니다.	リワード広告：下のボタンでテストできます。	激励广告：使用下方按钮测试。	獎勵廣告：使用下方按鈕測試。	Anuncio recompensado: usa el botón inferior.	Annonce avec récompense : utilisez le bouton ci-dessous.	Belohnungsanzeige: mit der Schaltfläche unten testen.	Anúncio premiado: use o botão abaixo para testar.
+surface_ad_test_reconnect	Reconnect SDK	SDK 다시 연결	SDK に再接続	重新连接 SDK	重新連線 SDK	Reconectar SDK	Reconnecter le SDK	SDK neu verbinden	Reconectar SDK
+surface_ad_test_reward_button	Test rewarded ad	보상형 광고 테스트	リワード広告をテスト	测试激励广告	測試獎勵廣告	Probar anuncio recompensado	Tester une annonce avec récompense	Belohnungsanzeige testen	Testar anúncio premiado
+surface_ad_test_reward_ok	Reward callback received (no game reward)	보상 콜백 수신 성공 (실제 게임 보상 없음)	報酬コールバック受信（ゲーム報酬なし）	已收到奖励回调（无游戏奖励）	已收到獎勵回呼（無遊戲獎勵）	Respuesta de recompensa recibida (sin premio en el juego)	Retour de récompense reçu (sans récompense en jeu)	Belohnungs-Callback erhalten (keine Spielbelohnung)	Retorno de recompensa recebido (sem prêmio no jogo)
+surface_ad_test_reward_fail	No reward: ad failed to load or was not completed	보상 없음: 광고 로딩 실패 또는 시청 미완료	報酬なし：広告の読み込み失敗または視聴未完了	无奖励：广告加载失败或未看完	無獎勵：廣告載入失敗或未看完	Sin recompensa: el anuncio no cargó o no se completó	Sans récompense : annonce non chargée ou non terminée	Keine Belohnung: Anzeige nicht geladen oder nicht beendet	Sem recompensa: anúncio não carregado ou não concluído
+surface_ad_test_sdk_ok	Test ad SDK connected	테스트 광고 SDK 연결 완료	テスト広告 SDK 接続済み	测试广告 SDK 已连接	測試廣告 SDK 已連線	SDK de anuncios de prueba conectado	SDK publicitaire de test connecté	Testanzeigen-SDK verbunden	SDK de anúncios de teste conectado
+surface_ad_test_sdk_fail	SDK connection failed: check network and logs	SDK 연결 실패: 네트워크 및 실행 로그 확인	SDK 接続失敗：ネットワークとログを確認	SDK 连接失败：请检查网络和日志	SDK 連線失敗：請檢查網路和日誌	Falló la conexión del SDK: revisa la red y los registros	Échec de connexion du SDK : vérifiez le réseau et les journaux	SDK-Verbindung fehlgeschlagen: Netzwerk und Protokolle prüfen	Falha na conexão do SDK: confira a rede e os logs
+surface_ad_test_error	Test ad error: check logs	테스트 광고 오류: 실행 로그 확인	テスト広告エラー：ログを確認	测试广告错误：请检查日志	測試廣告錯誤：請檢查日誌	Error de anuncio de prueba: revisa los registros	Erreur d’annonce de test : vérifiez les journaux	Testanzeigenfehler: Protokolle prüfen	Erro no anúncio de teste: confira os logs

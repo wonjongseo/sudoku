@@ -1,0 +1,34 @@
+<resources>
+    <string name="native_app_name">Sudoku diário</string>
+    <string name="native_today">Desafio de hoje</string>
+    <string name="native_open_today">Abrir desafio de hoje</string>
+    <string name="native_daily_complete">Diário concluído ✓</string>
+    <string name="native_daily_playing">Diário em andamento</string>
+    <string name="native_daily_retry">Tentar desafio de hoje novamente</string>
+    <string name="native_daily">Diário</string>
+    <string name="native_resume">Continuar</string>
+    <string name="native_mini">Minissudoku</string>
+    <string name="native_mini_complete">Minissudoku concluído ✓</string>
+    <string name="native_retry">Tentar novamente</string>
+    <string name="native_streak">Sequência</string>
+    <string name="native_solve">Resolver</string>
+    <string name="native_shortcut_daily">Sudoku diário</string>
+    <string name="native_shortcut_resume">Continuar sudoku</string>
+    <string name="native_shortcut_academy">Academia de sudoku</string>
+    <string name="native_reminder_channel">Lembretes diários</string>
+    <string name="native_reminder_body">O desafio de hoje está pronto.</string>
+    <string name="native_recognition_error">Nenhum sudoku legível. Tente uma imagem QR nítida.</string>
+    <string name="native_share_reading">Lendo o desafio compartilhado…</string>
+    <string name="native_share_send">Enviar ao Sudoku diário</string>
+    <string name="native_cancel">Cancelar</string>
+    <string name="native_share_error">Nenhum desafio legível. Compartilhe um código SDK1 ou uma imagem QR nítida.</string>
+    <string name="native_share_review">Abra Sudoku diário para revisar e corrigir o desafio.</string>
+    <string name="native_share_save_error">Não foi possível salvar. Abra Sudoku diário e tente novamente.</string>
+    <string name="native_watch_title">Minissudoku diário</string>
+    <string name="native_watch_done">Muito bem! ✓</string>
+    <string name="native_widget_description">Desafio diário, sequência e minissudoku.</string>
+    <string name="native_answer_intent">Responder minissudoku</string>
+    <string name="native_day">Dia</string>
+    <string name="native_answer">Resposta</string>
+    <string name="native_camera">Escaneie códigos QR de sudoku. As imagens da câmera não são armazenadas.</string>
+</resources>

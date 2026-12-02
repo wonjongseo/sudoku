@@ -5,6 +5,7 @@ import android.appwidget.AppWidgetManager
 import android.appwidget.AppWidgetProvider
 import android.content.Context
 import android.content.Intent
+import android.content.res.Configuration
 import android.net.Uri
 import android.widget.RemoteViews
 import org.json.JSONObject
@@ -42,6 +43,21 @@ object NativeSurfaces {
     fun snapshot(context: Context): JSONObject =
         JSONObject(prefs(context).getString("snapshot", "{}"))
 
+    /** Respect explicit in-app language, otherwise use the device locale. */
+    fun localizedContext(context: Context): Context {
+        val language = snapshot(context).optString("language", "system")
+        val locale = when (language) {
+            "en", "ko", "ja", "es", "fr", "de" -> Locale.forLanguageTag(language)
+            "zh_CN" -> Locale.SIMPLIFIED_CHINESE
+            "zh_TW" -> Locale.TRADITIONAL_CHINESE
+            "pt_BR" -> Locale("pt", "BR")
+            else -> return context
+        }
+        val config = Configuration(context.resources.configuration)
+        config.setLocale(locale)
+        return context.createConfigurationContext(config)
+    }
+
     fun publish(context: Context, data: Map<*, *>) {
         val snapshot = JSONObject(data)
         val previous = NativeSurfaces.snapshot(context)
@@ -51,13 +67,19 @@ object NativeSurfaces {
         val edit = prefs(context).edit().putString("snapshot", snapshot.toString())
         if (snapshot.optBoolean("quizDone")) edit.putBoolean("solved:${snapshot.optString("day")}", true)
         edit.apply()
+        if (previous.optString("language") != snapshot.optString("language")) {
+            DailyReminder.refreshChannel(context)
+        }
         SudokuWidget.refresh(context)
     }
 
     fun quiz(): Pair<String, Int> {
-        val seed = Math.floorDiv(System.currentTimeMillis(), 86400000L).toInt()
-        val board = IntArray(16) { i -> (i / 4 * 2 + i / 4 / 2 + i % 4 + Math.floorMod(seed, 4)) % 4 + 1 }
-        val hole = Math.floorMod(seed, 16)
+        // java.lang.Math.floorDiv/floorMod are API 24+. Keep minSdk 23 safe.
+        val millis = System.currentTimeMillis()
+        val seed = (millis / 86400000L - if (millis < 0 && millis % 86400000L != 0L) 1 else 0).toInt()
+        val offset = ((seed % 4) + 4) % 4
+        val board = IntArray(16) { i -> (i / 4 * 2 + i / 4 / 2 + i % 4 + offset) % 4 + 1 }
+        val hole = ((seed % 16) + 16) % 16
         val answer = board[hole]
         board[hole] = 0
         return Pair(board.joinToString(""), answer)
@@ -90,6 +112,10 @@ class SudokuWidget : AppWidgetProvider() {
 
     override fun onReceive(context: Context, intent: Intent) {
         super.onReceive(context, intent)
+        if (intent.action == Intent.ACTION_LOCALE_CHANGED) {
+            refresh(context)
+            DailyReminder.refreshChannel(context)
+        }
         if (intent.action == NativeSurfaces.ACTION_ANSWER) {
             NativeSurfaces.answer(context, intent.getStringExtra("day") ?: "", intent.getIntExtra("answer", -1))
         }
@@ -107,14 +133,18 @@ class SudokuWidget : AppWidgetProvider() {
             val valid = snapshot.optString("day") == NativeSurfaces.today()
             val views = RemoteViews(context.packageName, R.layout.sudoku_widget)
             val done = NativeSurfaces.solved(context, NativeSurfaces.today()) || (valid && snapshot.optBoolean("quizDone"))
-            val status = if (!valid) "Open today's puzzle" else when (snapshot.optString("dailyStatus")) {
-                "completed" -> "Daily completed ✓"
-                "playing" -> "Daily in progress"
-                "failed" -> "Try today's puzzle again"
-                else -> "Today's puzzle"
+            val localized = NativeSurfaces.localizedContext(context)
+            val status = if (!valid) R.string.native_open_today else when (snapshot.optString("dailyStatus")) {
+                "completed" -> R.string.native_daily_complete
+                "playing" -> R.string.native_daily_playing
+                "failed" -> R.string.native_daily_retry
+                else -> R.string.native_today
             }
-            views.setTextViewText(R.id.widget_status, status)
-            views.setTextViewText(R.id.widget_streak, if (valid) "Streak: ${snapshot.optInt("streak")}" else "")
+            views.setTextViewText(R.id.widget_title, localized.getString(R.string.native_app_name))
+            views.setTextViewText(R.id.widget_daily, localized.getString(R.string.native_daily))
+            views.setTextViewText(R.id.widget_resume, localized.getString(R.string.native_resume))
+            views.setTextViewText(R.id.widget_status, localized.getString(status))
+            views.setTextViewText(R.id.widget_streak, if (valid) "${localized.getString(R.string.native_streak)}: ${snapshot.optInt("streak")}" else "")
             val routes = mapOf(R.id.widget_daily to "daily", R.id.widget_resume to "resumeNormal", R.id.widget_quiz to "micro")
             for ((view, route) in routes) {
                 val pending = PendingIntent.getActivity(context, 0, NativeSurfaces.routeIntent(context, route),
@@ -124,13 +154,13 @@ class SudokuWidget : AppWidgetProvider() {
             val grid = NativeSurfaces.quiz().first
             val showQuiz = grid.matches(Regex("[0-4]{16}"))
             views.setTextViewText(R.id.widget_quiz, when {
-                done -> "Mini puzzle ✓"
+                done -> localized.getString(R.string.native_mini_complete)
                 showQuiz -> grid.chunked(4).joinToString("\n") { row -> row.map { if (it == '0') '?' else it }.joinToString(" ") }
-                else -> "Mini puzzle"
+                else -> localized.getString(R.string.native_mini)
             })
             val buttons = intArrayOf(R.id.widget_1, R.id.widget_2, R.id.widget_3, R.id.widget_4)
             views.setViewVisibility(R.id.widget_answers, if (showQuiz && !done) android.view.View.VISIBLE else android.view.View.GONE)
-            views.setTextViewText(R.id.widget_feedback, if (NativeSurfaces.wrong(context, NativeSurfaces.today()) && !done) "Try again" else "")
+            views.setTextViewText(R.id.widget_feedback, if (NativeSurfaces.wrong(context, NativeSurfaces.today()) && !done) localized.getString(R.string.native_retry) else "")
             for ((index, view) in buttons.withIndex()) {
                 val intent = Intent(context, SudokuWidget::class.java).apply {
                     action = NativeSurfaces.ACTION_ANSWER

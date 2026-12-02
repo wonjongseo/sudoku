@@ -2,16 +2,16 @@
     android:layout_width="match_parent" android:layout_height="match_parent"
     android:orientation="vertical" android:padding="10dp" android:background="@drawable/sudoku_widget_bg">
     <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
-        android:text="Daily Sudoku" android:textStyle="bold" android:textSize="16sp" android:textColor="#143C39" />
+        android:id="@+id/widget_title" android:text="@string/native_app_name" android:textStyle="bold" android:textSize="16sp" android:textColor="#143C39" />
     <TextView android:id="@+id/widget_status" android:layout_width="match_parent" android:layout_height="wrap_content"
         android:textColor="#143C39" android:textSize="13sp" />
     <TextView android:id="@+id/widget_streak" android:layout_width="match_parent" android:layout_height="wrap_content" android:textColor="#143C39" />
     <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
-        <Button android:id="@+id/widget_daily" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="Daily" android:textSize="12sp"/>
-        <Button android:id="@+id/widget_resume" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="Resume" android:textSize="12sp"/>
+        <Button android:id="@+id/widget_daily" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="@string/native_daily" android:textSize="12sp" android:maxLines="2" android:gravity="center"/>
+        <Button android:id="@+id/widget_resume" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="@string/native_resume" android:textSize="12sp" android:maxLines="2" android:gravity="center"/>
     </LinearLayout>
     <TextView android:id="@+id/widget_quiz" android:layout_width="match_parent" android:layout_height="0dp" android:layout_weight="1"
-        android:gravity="center" android:textColor="#143C39" android:textSize="16sp" android:fontFamily="monospace" android:text="Mini puzzle" />
+        android:gravity="center" android:textColor="#143C39" android:textSize="16sp" android:fontFamily="monospace" android:text="@string/native_mini" />
     <LinearLayout android:id="@+id/widget_answers" android:layout_width="match_parent" android:layout_height="wrap_content" android:orientation="horizontal">
         <Button android:id="@+id/widget_1" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="1"/>
         <Button android:id="@+id/widget_2" android:layout_width="0dp" android:layout_weight="1" android:layout_height="40dp" android:text="2"/>

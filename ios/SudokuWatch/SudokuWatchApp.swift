@@ -86,7 +86,7 @@ struct SudokuWatchApp: App {
         WindowGroup {
             ScrollView {
                 VStack(spacing: 3) {
-                    Text("Daily mini").font(.headline)
+                    Text("native_watch_title").font(.headline)
                     ForEach(0..<4, id: \.self) { row in
                         HStack(spacing: 4) {
                             ForEach(0..<4, id: \.self) { col in
@@ -102,7 +102,7 @@ struct SudokuWatchApp: App {
                                 .disabled(quiz.solved)
                         }
                     }
-                    Text(quiz.solved ? "Great work! ✓" : quiz.wrong ? "Try again" : quiz.day)
+                    Text(quiz.solved ? NSLocalizedString("native_watch_done", comment: "") : quiz.wrong ? NSLocalizedString("native_retry", comment: "") : quiz.day)
                         .font(.caption2)
                 }
             }

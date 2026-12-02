@@ -1,8 +1,26 @@
+import 'package:flutter/widgets.dart';
 import 'package:get/get.dart';
+import 'surface_translations.dart';
 
 class AppTranslations extends Translations {
   static bool supports(String language) =>
       language == 'system' || _all.containsKey(language);
+  /// GetX expects exact region keys; normalize system variants explicitly.
+  static Locale resolveLocale(Iterable<Locale> preferences) {
+    for (final locale in preferences) {
+      final language = locale.languageCode;
+      if (language == 'zh') {
+        final traditional = locale.scriptCode == 'Hant' ||
+            (locale.scriptCode != 'Hans' &&
+                const ['TW', 'HK', 'MO'].contains(locale.countryCode));
+        return Locale('zh', traditional ? 'TW' : 'CN');
+      }
+      if (language == 'pt') return const Locale('pt', 'BR');
+      if (_all.containsKey(language)) return Locale(language);
+    }
+    return const Locale('en');
+  }
+
   static const Map<String, Map<String, String>> _all = {
     'en': {
       'selectedCellHint': "Selected cell hint",
@@ -1234,6 +1252,7 @@ class AppTranslations extends Translations {
       entry.key: {
         for (final item in _all['en']!.entries)
           item.key: entry.value[item.key] ?? item.value,
+        ...surfaceTranslations[entry.key]!,
       },
   };
 }

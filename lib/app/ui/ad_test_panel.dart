@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:get/get.dart';
 import '../services/ads/ad_service.dart';
 
 /// Local developer diagnostics. This never modifies a puzzle or hint balance.
@@ -26,16 +27,16 @@ class _AdTestPanelState extends State<AdTestPanel> {
       if (reward) {
         final earned = await widget.service.reward();
         result = earned
-            ? '보상 콜백 수신 성공 (실제 게임 보상 없음)'
-            : '보상 없음: 광고 로딩 실패 또는 시청 미완료';
+            ? 'surface_ad_test_reward_ok'
+            : 'surface_ad_test_reward_fail';
       } else {
         await widget.service.start();
         result = widget.service.ready
-            ? '테스트 광고 SDK 연결 완료'
-            : 'SDK 연결 실패: 네트워크 및 실행 로그 확인';
+            ? 'surface_ad_test_sdk_ok'
+            : 'surface_ad_test_sdk_fail';
       }
     } catch (_) {
-      result = '테스트 광고 오류: 실행 로그 확인';
+      result = 'surface_ad_test_error';
     }
     if (!mounted) return;
     setState(() {
@@ -55,14 +56,14 @@ class _AdTestPanelState extends State<AdTestPanel> {
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              const Row(
+              Row(
                 children: [
-                  Icon(Icons.bug_report_outlined, size: 20),
-                  SizedBox(width: 8),
+                  const Icon(Icons.bug_report_outlined, size: 20),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
-                      '광고 테스트 (개발용)',
-                      style: TextStyle(fontWeight: FontWeight.w700),
+                      'surface_ad_test_title'.tr,
+                      style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                   ),
                 ],
@@ -70,12 +71,12 @@ class _AdTestPanelState extends State<AdTestPanel> {
               const SizedBox(height: 8),
               Text(
                 widget.service.ready
-                    ? 'SDK 연결 완료 · Google 테스트 광고'
-                    : 'SDK 연결 대기 중',
+                    ? 'surface_ad_test_ready'.tr
+                    : 'surface_ad_test_waiting'.tr,
               ),
               const SizedBox(height: 4),
-              const Text('배너: 화면 하단의 Test Ad 표시를 확인하세요.'),
-              const Text('보상형: 아래 버튼으로 즉시 확인할 수 있습니다.'),
+              Text('surface_ad_test_banner'.tr),
+              Text('surface_ad_test_rewarded'.tr),
               const SizedBox(height: 12),
               if (_busy) const LinearProgressIndicator(),
               Wrap(
@@ -86,19 +87,19 @@ class _AdTestPanelState extends State<AdTestPanel> {
                     onPressed: _busy || widget.service.ready
                         ? null
                         : () => _run(reward: false),
-                    child: const Text('SDK 다시 연결'),
+                    child: Text('surface_ad_test_reconnect'.tr),
                   ),
                   FilledButton.tonal(
                     onPressed: _busy || !widget.service.ready
                         ? null
                         : () => _run(reward: true),
-                    child: const Text('보상형 광고 테스트'),
+                    child: Text('surface_ad_test_reward_button'.tr),
                   ),
                 ],
               ),
               if (_result != null) ...[
                 const SizedBox(height: 8),
-                Semantics(liveRegion: true, child: Text(_result!)),
+                Semantics(liveRegion: true, child: Text(_result!.tr)),
               ],
             ],
           ),
