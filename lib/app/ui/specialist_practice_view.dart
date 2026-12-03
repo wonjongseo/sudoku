@@ -149,7 +149,7 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
               onSelected:loading?null:(_){if(mode!=kind)unawaited(_open(mode));})]),
           Text('surface_specialist_${kind.name}_help'.tr),
           if(loading)const LinearProgressIndicator(),
-          if(error!=null)...[Text(error!.tr),OutlinedButton(onPressed:()=>_open(kind),child:Text('native_retry'.tr))],
+          if(error!=null)...[Text(error!.tr),OutlinedButton(onPressed:()=>_open(kind),child:Text('retry'.tr))],
           if(p!=null&&!loading)...[
             Row(children:[Expanded(child:Text('${'mistakes'.tr}: $mistakes${limited?"/3":""}')),
               IconButton(tooltip:'undo'.tr,onPressed:locked||undo.isEmpty?null:_undo,icon:const Icon(Icons.undo)),
@@ -174,7 +174,7 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
                       bool cageEdge(int j)=>j<0||j>=board.length||cageIndex[j]!=cageIndex[i];
                       BorderSide edge(bool major)=>BorderSide(color:colors.outline,width:major?1.5:.35);
                       BorderSide cageBorder(bool major)=>BorderSide(color:colors.tertiary,width:major?.9:0);
-                      final label='${'surface_row'.tr} ${r+1}, ${'surface_column'.tr} ${c+1}, ${symbol(board[i])}';
+                      final label='${'cell'.tr} ${r+1}, ${c+1}: ${board[i]==0?'empty'.tr:symbol(board[i])} ${given?'given'.tr:wrong?'wrong'.tr:''} ${notes[i].isEmpty?'':notes[i].map(symbol).join(', ')} ${labels.containsKey(i)?'Σ ${labels[i]}':''}';
                       return Semantics(label:label,button:true,selected:selected==i,
                         readOnly:given,child:InkWell(excludeFromSemantics:true,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},
                           child:Container(decoration:BoxDecoration(
@@ -188,10 +188,10 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
                                   left:cageBorder(c==0||cageEdge(i-1)),right:cageBorder(c==p.side-1||cageEdge(i+1)),
                                   top:cageBorder(r==0||cageEdge(i-p.side)),bottom:cageBorder(r==p.side-1||cageEdge(i+p.side))))))),
                               if(labels.containsKey(i))Positioned(top:2,left:3,child:Text('${labels[i]}',
-                                style:TextStyle(fontSize:(cell*.23).clamp(5.0,10.0),color:colors.tertiary,fontWeight:FontWeight.bold))),
+                                style:TextStyle(fontSize:(cell*.23).clamp(5.0,10.0).toDouble(),color:colors.tertiary,fontWeight:FontWeight.bold))),
                               Center(child:board[i]==0?Text(notes[i].toList().join(' '),textAlign:TextAlign.center,
-                                style:TextStyle(fontSize:(cell*.22).clamp(5.0,12.0),color:colors.onSurfaceVariant)):
-                                Text(symbol(board[i]),style:TextStyle(fontSize:(cell*.53).clamp(7.0,30.0),
+                                style:TextStyle(fontSize:(cell*.22).clamp(5.0,12.0).toDouble(),color:colors.onSurfaceVariant)):
+                                Text(symbol(board[i]),style:TextStyle(fontSize:(cell*.53).clamp(7.0,30.0).toDouble(),
                                   fontWeight:given?FontWeight.bold:FontWeight.w500,color:wrong?colors.onErrorContainer:colors.onSurface))),
                             ]))));
                     });
