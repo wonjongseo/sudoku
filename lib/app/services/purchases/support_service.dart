@@ -88,14 +88,17 @@ class SupportService extends GetxController {
         if (removal && success) {
           _purchaseRevision++;
           // iOS 15+ uses the OS verified transaction instead of an unverified callback.
-          final verified = await _queryEntitlement();
+          final iosStatus = Platform.isIOS ? await _iosEntitlement() : null;
+          final verified = Platform.isIOS ? (iosStatus==1?true:iosStatus==0?false:null) : await _queryEntitlement();
           if (verified == true || (verified == null && !Platform.isIOS)) {
             await _cacheEntitlement(true);
           } else if (verified == false) {
             await _cacheEntitlement(false);
           } else {
             // StoreKit 1 compatibility: only a non-empty store verification payload.
-            if (purchase.verificationData.serverVerificationData.isEmpty) continue;
+            if (iosStatus != -2 || purchase.verificationData.serverVerificationData.isEmpty) {
+              busy.value=false; _onComplete?.call(false); continue;
+            }
             await _cacheEntitlement(true);
           }
         }
@@ -119,12 +122,17 @@ class SupportService extends GetxController {
     bannerRemoved.value=owned;
   }
 
+  Future<int?> _iosEntitlement() async {
+    try { return await const MethodChannel('daily_sudoku/surface').invokeMethod<int>('bannerEntitlement').timeout(const Duration(seconds:8)); }
+    catch (_) { return null; }
+  }
+
   Future<bool?> _queryEntitlement() async {
     if(!_enabled)return null;
     try {
       if(Platform.isIOS){
-        return await const MethodChannel('daily_sudoku/surface')
-            .invokeMethod<bool>('bannerEntitlement').timeout(const Duration(seconds:8));
+        final status=await _iosEntitlement();
+        return status==1?true:status==0?false:null;
       }
       if(Platform.isAndroid){
         final addition=_store.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
