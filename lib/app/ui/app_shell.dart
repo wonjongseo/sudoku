@@ -3,7 +3,7 @@ import 'dart:convert';
 import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
-import 'package:flutter/foundation.dart' show compute;
+import 'package:flutter/foundation.dart' show compute, defaultTargetPlatform, TargetPlatform, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
@@ -130,6 +130,7 @@ class _AppShellState extends State<AppShell>
   int _recordDays = 0;
   bool _soundEnabled = false;
   bool _numberFirst = false, _focusMode = false, _hideCompleted = true;
+  bool _liveEnabled = false;
   String _handLayout = 'center', _gridStyle = 'classic';
   int? _armedNumber;
   String _numberFont = 'default';
@@ -275,6 +276,7 @@ class _AppShellState extends State<AppShell>
         _soundEnabled = prefs['soundEnabled'] == true;
         _numberFirst = prefs['numberFirst'] == true;
         _focusMode = prefs['focusMode'] == true;
+        _liveEnabled = prefs['liveEnabled'] == true;
         _hideCompleted = prefs['hideCompleted'] != false;
         _handLayout = ['left', 'center', 'right'].contains(prefs['handLayout']) ? prefs['handLayout'] as String : 'center';
         _gridStyle = ['classic', 'soft', 'strong'].contains(prefs['gridStyle']) ? prefs['gridStyle'] as String : 'classic';
@@ -356,6 +358,8 @@ class _AppShellState extends State<AppShell>
       'normalFilled': _slots['normal']?.board.where((n) => n != 0).length ?? 0,
       'normalCorrect': correct,
       'normalTotal': total,
+      'normalSession': normal?.startedAt.toIso8601String() ?? '',
+      'liveEnabled': _liveEnabled,
       'weekCompleted': [for (var i = 6; i >= 0; i--) dailyWins(records).contains(utcDay(_dailyToday.subtract(Duration(days: i))))],
       'dailyStatus': _dayStatus(_dailyToday, dailyOutcomes(records)).name,
       'streak': dailyStreak(records, now: _dailyNow),
@@ -692,7 +696,7 @@ class _AppShellState extends State<AppShell>
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
           'soundEnabled': _soundEnabled,
-          'numberFirst': _numberFirst, 'focusMode': _focusMode,
+          'numberFirst': _numberFirst, 'focusMode': _focusMode, 'liveEnabled': _liveEnabled,
           'hideCompleted': _hideCompleted, 'handLayout': _handLayout, 'gridStyle': _gridStyle,
           'numberFont': _numberFont,
           'guideSeen': _guideSeen,
@@ -3594,6 +3598,8 @@ class _AppShellState extends State<AppShell>
         onChanged: (v) { setState(() => _soundEnabled = v); unawaited(_save()); },
       ),
       SwitchListTile(title: Text('surface_number_first'.tr), value: _numberFirst, onChanged: (v) { setState(() { _numberFirst = v; _armedNumber = null; }); unawaited(_save()); }),
+      if (!kIsWeb && defaultTargetPlatform == TargetPlatform.iOS)
+        SwitchListTile(title: Text('surface_live_activity'.tr), value: _liveEnabled, onChanged: (v) { setState(() => _liveEnabled = v); unawaited(_save()); }),
       SwitchListTile(title: Text('surface_focus'.tr), value: _focusMode, onChanged: (v) { setState(() => _focusMode = v); unawaited(_save()); }),
       SwitchListTile(title: Text('surface_hide_completed'.tr), value: _hideCompleted, onChanged: (v) { setState(() => _hideCompleted = v); unawaited(_save()); }),
       ListTile(title: Text('surface_hand'.tr), subtitle: Wrap(spacing: 6, children: [for (final item in ['left','center','right']) ChoiceChip(label: Icon(item == 'left' ? Icons.align_horizontal_left : item == 'right' ? Icons.align_horizontal_right : Icons.align_horizontal_center), selected: _handLayout == item, onSelected: (_) { setState(() => _handLayout = item); unawaited(_save()); })])),
