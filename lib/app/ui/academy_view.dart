@@ -11,7 +11,11 @@ import '../sudoku/engine/sudoku_engine.dart';
       final board = SudokuDifficultyGenerator.generate(seed: seed, difficulty: level, freshAttempts: 0);
       final removed = List.generate(81, (_) => <int>[]);
       for (var i = 0; i < 810; i++) {
-        final hint = SudokuEngine.findHint(board, excluded: removed);
+        if (wanted == HintTechnique.swordfish && SudokuEngine.findSwordfish(
+            SudokuEngine.candidateGrid(board, removed)) != null) {
+          return (level, board, removed, i);
+        }
+        final hint = SudokuEngine.findExtendedHint(board, excluded: removed);
         if (hint == null) break;
         if (hint.technique == wanted) return (level, board, removed, i);
         if (hint.isPlacement) {
@@ -43,6 +47,7 @@ class _AcademyViewState extends State<AcademyView> {
   int count = 0;
   HintTechnique? target;
   bool notFound = false;
+  int? attemptedDigit;
 
   @override
   void initState() {
@@ -58,7 +63,8 @@ class _AcademyViewState extends State<AcademyView> {
     );
     excluded = List.generate(81, (_) => <int>[]);
     count = 0;
-    step = SudokuEngine.findHint(board, excluded: excluded);
+    attemptedDigit = null;
+    step = SudokuEngine.findExtendedHint(board, excluded: excluded);
   }
 
   bool searching = false;
@@ -78,7 +84,9 @@ class _AcademyViewState extends State<AcademyView> {
           board = result.$2;
           excluded = result.$3;
           count = result.$4;
-          step = SudokuEngine.findHint(board, excluded: excluded);
+          step = wanted == HintTechnique.swordfish
+              ? SudokuEngine.findSwordfish(SudokuEngine.candidateGrid(board, excluded))
+              : SudokuEngine.findExtendedHint(board, excluded: excluded);
         }
       });
     } catch (_) {
@@ -100,7 +108,8 @@ class _AcademyViewState extends State<AcademyView> {
         }
       }
       count++;
-      step = SudokuEngine.findHint(board, excluded: excluded);
+      attemptedDigit = null;
+      step = SudokuEngine.findExtendedHint(board, excluded: excluded);
     });
   }
 
@@ -135,7 +144,7 @@ class _AcademyViewState extends State<AcademyView> {
             Wrap(spacing: 8, children: [
               for (final d in Difficulty.values)
                 ChoiceChip(label: Text(d.translationKey.tr), selected: difficulty == d,
-                  onSelected: (_) => setState(() { difficulty = d; _reset(); })),
+                  onSelected: searching ? null : (_) => setState(() { difficulty = d; _reset(); })),
             ]),
             const SizedBox(height: 12),
             Center(
@@ -171,11 +180,23 @@ class _AcademyViewState extends State<AcademyView> {
             Text('${'surface_step'.tr} ${count + 1}', style: Theme.of(context).textTheme.titleLarge),
             Text(message),
             if (hint != null && hint.isPlacement)
-              Text('R${hint.cells.single ~/ 9 + 1} C${hint.cells.single % 9 + 1} → ${hint.value}'),
+              Text('R${hint.cells.single ~/ 9 + 1} C${hint.cells.single % 9 + 1}'),
             if (hint != null && !hint.isPlacement)
               Text(hint.eliminations.entries.map((e) => 'R${e.key ~/ 9 + 1} C${e.key % 9 + 1}: −${e.value.join(',')}').join(' · ')),
             const SizedBox(height: 12),
-            FilledButton(onPressed: hint == null ? null : _advance,
+            if (hint != null && hint.isPlacement) ...[
+              Text('surface_try_digit'.tr),
+              Wrap(spacing: 4, children: [
+                for (var n = 1; n <= 9; n++)
+                  OutlinedButton(onPressed: searching ? null : () {
+                    if (n == hint.value) { _advance(); }
+                    else { setState(() => attemptedDigit = n); }
+                  }, child: Text('$n')),
+              ]),
+              if (attemptedDigit != null) Text('surface_mini_wrong'.tr,
+                style: TextStyle(color: scheme.error)),
+            ],
+            FilledButton(onPressed: hint == null || searching ? null : _advance,
               child: Text('surface_apply_step'.tr)),
             TextButton(onPressed: () => setState(_reset),
               child: Text('surface_restart_lesson'.tr)),
