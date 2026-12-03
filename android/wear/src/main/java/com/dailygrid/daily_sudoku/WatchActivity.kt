@@ -56,6 +56,7 @@ class WatchActivity : Activity() {
             solved = true
             wrong = false
             prefs.edit().putBoolean("solved:$day", true).putInt("pending:$day", answer).apply()
+            androidx.wear.tiles.TileService.getUpdater(this).requestUpdate(SudokuTile::class.java)
             flush()
         }
         render()
