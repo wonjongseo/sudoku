@@ -1,11 +1,12 @@
 import 'puzzle_features.dart';
+import 'specialist_learning.dart';
 
 /// Derive achievements locally from real wins; never grant game rewards.
 class GrowthProgress {
   GrowthProgress(List<Map<String, dynamic>> records, DateTime now)
       : today = dailyUtcDate(now),
         wins = records.where((r) => r['won'] == true &&
-            r['origin'] != 'quick' && r['origin'] != 'import' && r['origin'] != 'replay' && r['origin'] != 'endless' && r['origin'] != 'timed' &&
+            r['origin'] != 'quick' && r['origin'] != 'import' && r['origin'] != 'replay' && r['origin'] != 'endless' && r['origin'] != 'timed' && r['origin'] != 'personal' && r['origin'] != 'season' &&
             r['practiceMode'] != true).toList(),
         dailyDates = dailyWins(records).where((key) {
           final parsed = DateTime.tryParse('${key}T00:00:00Z');
@@ -53,6 +54,7 @@ class GrowthProgress {
 
   Set<String> get achievements => {
     if (completedMonth) 'monthComplete',
+    if (hasSeasonAchievement({for(final win in wins) if(win['mistakes']==0 && win['dailyDate'] is String && dailyDates.contains(win['dailyDate'])) win['dailyDate'] as String})) 'seasonComplete',
     if (wins.isNotEmpty) 'first',
     if (wins.any((r) => r['mistakes'] == 0)) 'clean',
     if (wins.any((r) => r['hints'] == 0)) 'noHint',
@@ -64,13 +66,14 @@ class GrowthProgress {
 
 bool matchesRecordFilter(Map<String, dynamic> record, String filter) {
   return switch (filter) {
-    'classic' => record['origin'] != 'quick' && record['origin'] != 'replay' && record['origin'] != 'endless' && record['origin'] != 'timed',
+    'classic' => record['origin'] != 'quick' && record['origin'] != 'replay' && record['origin'] != 'endless' && record['origin'] != 'timed' && record['origin'] != 'personal' && record['origin'] != 'season',
     'daily' => record['dailyDate'] is String,
-    'normal' => record['dailyDate'] == null && record['origin'] != 'quick' && record['origin'] != 'import' && record['origin'] != 'replay',
+    'normal' => record['dailyDate'] == null && !const ['quick','import','replay','timed','endless','personal','season'].contains(record['origin']),
     'quick' => record['origin'] == 'quick',
     'import' => record['origin'] == 'import',
     'replay' => record['origin'] == 'replay',
-    'endless' || 'timed' => record['origin'] == filter,
+    'endless' || 'timed' || 'personal' || 'season' => record['origin'] == filter,
+    'failed' => record['won'] == false,
     'practice' => record['practiceMode'] == true,
     'clean' => record['won'] == true && record['mistakes'] == 0,
     'noHint' => record['won'] == true && record['hints'] == 0,

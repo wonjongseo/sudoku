@@ -2,6 +2,7 @@ import UIKit
 import UniformTypeIdentifiers
 import Vision
 import ImageIO
+import CoreImage
 
 final class ShareViewController: UIViewController {
     private let label = UILabel()
@@ -58,10 +59,83 @@ final class ShareViewController: UIViewController {
                 if let code = qr.results?.compactMap({ $0.payloadStringValue }).first(where: { $0.hasPrefix("SDK1:") }) {
                     self.review(code)
                 } else {
-                    self.review(self.gridCandidate(thumbnail, observations: text.results ?? []) ?? text.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
+                    self.review(self.bestGrid(thumbnail, initial: text.results ?? []) ??
+                        text.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
                 }
             }
         } else { review(nil) }
+    }
+
+    // Geometry only: no Sudoku solution or inferred digits are inserted.
+    // Candidate scoring rejects duplicate givens and rewards recognized cells.
+    private func score(_ grid: String?) -> Int {
+        guard let grid = grid, grid.hasPrefix("GRID1:") else { return -1 }
+        let cells = grid.dropFirst(6).compactMap { $0.wholeNumberValue }
+        guard cells.count == 81 else { return -1 }
+        var conflicts = 0
+        for i in 0..<81 where cells[i] > 0 {
+            for j in 0..<i where cells[j] == cells[i] {
+                if i/9 == j/9 || i%9 == j%9 || (i/27 == j/27 && i%9/3 == j%9/3) { conflicts += 1 }
+            }
+        }
+        return cells.filter { $0 > 0 }.count - conflicts * 5
+    }
+
+    private func bestGrid(_ original: CGImage, initial: [VNRecognizedTextObservation]) -> String? {
+        var best = gridCandidate(original, observations: initial)
+        var bestScore = score(best)
+        if bestScore >= 25 { return best }
+        let source = CIImage(cgImage: original)
+        let ci = CIContext(options: [.cacheIntermediates: false])
+        let rectangles = VNDetectRectanglesRequest()
+        rectangles.maximumObservations = 2
+        rectangles.minimumConfidence = 0.6
+        rectangles.minimumSize = 0.30
+        rectangles.minimumAspectRatio = 0.50
+        rectangles.quadratureTolerance = 35
+        try? VNImageRequestHandler(cgImage: original).perform([rectangles])
+
+        func recognize(_ image: CIImage) {
+            let extent = image.extent
+            guard !extent.isEmpty, !extent.isInfinite, extent.width >= 150, extent.height >= 150 else { return }
+            let scale = min(1.0, 1080.0 / max(extent.width, extent.height))
+            let normalized = image.transformed(by: CGAffineTransform(translationX: -extent.minX, y: -extent.minY))
+                .transformed(by: CGAffineTransform(scaleX: scale, y: scale))
+            guard let raster = ci.createCGImage(normalized, from: normalized.extent.integral) else { return }
+            let request = VNRecognizeTextRequest()
+            request.recognitionLevel = .accurate
+            request.usesLanguageCorrection = false
+            do {
+                try VNImageRequestHandler(cgImage: raster).perform([request])
+                let candidate = gridCandidate(raster, observations: request.results ?? [])
+                let rank = score(candidate)
+                if rank > bestScore { best = candidate; bestScore = rank }
+            } catch { return }
+        }
+
+        if let rectangle = rectangles.results?.first {
+            let w = CGFloat(original.width), h = CGFloat(original.height)
+            func vector(_ p: CGPoint) -> CIVector { CIVector(x: p.x*w, y: p.y*h) }
+            if let corrected = CIFilter(name: "CIPerspectiveCorrection", parameters: [
+                kCIInputImageKey: source, "inputTopLeft": vector(rectangle.topLeft),
+                "inputTopRight": vector(rectangle.topRight), "inputBottomLeft": vector(rectangle.bottomLeft),
+                "inputBottomRight": vector(rectangle.bottomRight)
+            ])?.outputImage {
+                recognize(corrected)
+                if bestScore < 20 {
+                    for orientation: CGImagePropertyOrientation in [.right,.down,.left] {
+                        recognize(corrected.oriented(orientation))
+                        if bestScore >= 25 { break }
+                    }
+                }
+            }
+        } else if bestScore < 15 {
+            for orientation: CGImagePropertyOrientation in [.right,.down,.left] {
+                recognize(source.oriented(orientation))
+                if bestScore >= 25 { break }
+            }
+        }
+        return bestScore >= 8 ? best : nil
     }
 
     private func lines(_ counts: [Int], across: Int) -> [Int]? {

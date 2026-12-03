@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
     private var backupRequest: MethodChannel.Result? = null
     private var tones: ToneGenerator? = null
+    private var nearby: NearbyRooms? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +29,36 @@ class MainActivity : FlutterActivity() {
                     val data = call.arguments as? Map<*, *>
                     if (data == null) result.error("invalid", "Invalid snapshot", null)
                     else { NativeSurfaces.publish(this, data); result.success(null) }
+                }
+                "raceAdvertise" -> {
+                    val port = call.arguments as? Int
+                    if (port == null || port !in 1..65535) result.success(false)
+                    else {
+                        val rooms = nearby ?: NearbyRooms(this).also { nearby=it }
+                        result.success(rooms.advertise(port))
+                    }
+                }
+                "raceStopAdvertise" -> { nearby?.stopAdvertising(); result.success(null) }
+                "raceDiscover" -> {
+                    val rooms = nearby ?: NearbyRooms(this).also { nearby=it }
+                    rooms.discover(result)
+                }
+                "raceCrypt" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val key = args?.get("key") as? ByteArray
+                    val nonce = args?.get("nonce") as? ByteArray
+                    val data = args?.get("data") as? ByteArray
+                    val seal = args?.get("seal") as? Boolean
+                    if (key?.size != 32 || nonce?.size != 12 || data == null || data.size > 2064 || seal == null || (!seal && data.size < 16)) {
+                        result.error("crypto", "Invalid frame", null)
+                    } else try {
+                        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                        cipher.init(if (seal) javax.crypto.Cipher.ENCRYPT_MODE else javax.crypto.Cipher.DECRYPT_MODE,
+                            javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce))
+                        result.success(cipher.doFinal(data))
+                    } catch (_: Exception) {
+                        result.error("crypto", "Frame authentication failed", null)
+                    }
                 }
                 "gameSound" -> {
                     val sound = when (call.arguments as? String) {
@@ -141,6 +172,8 @@ class MainActivity : FlutterActivity() {
         reminderRequest = null
         backupRequest?.success(null)
         backupRequest = null
+        nearby?.close()
+        nearby = null
         tones?.release()
         tones = null
         super.cleanUpFlutterEngine(flutterEngine)

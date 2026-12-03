@@ -4,6 +4,8 @@ import 'package:flutter/foundation.dart';
 
 import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:in_app_purchase_android/in_app_purchase_android.dart';
+import 'package:flutter/services.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 /// Optional consumable support: never grants game advantages.
@@ -32,6 +34,8 @@ class SupportService extends GetxController {
   Future<void>? _query;
   bool _handling = false;
   Future<void> _purchaseQueue = Future.value();
+  bool _checkingEntitlement = false;
+  int _purchaseRevision = 0;
 
   Future<void> initialize({required void Function(bool) onComplete}) async {
     _onComplete = onComplete;
@@ -61,6 +65,7 @@ class SupportService extends GetxController {
     final future = _query ??= _loadProducts();
     try {
       await future;
+      await refreshEntitlement();
     } finally {
       if (identical(_query, future)) _query = null;
     }
@@ -81,10 +86,21 @@ class SupportService extends GetxController {
             purchase.status == PurchaseStatus.purchased ||
             purchase.status == PurchaseStatus.restored;
         if (removal && success) {
-          // Store callbacks are the local authority. No entitlement from backup or a typed code.
-          final prefs = await SharedPreferences.getInstance();
-          if (!await prefs.setBool(_entitlementKey, true)) throw StateError('Entitlement save failed');
-          bannerRemoved.value = true;
+          _purchaseRevision++;
+          // iOS 15+ uses the OS verified transaction instead of an unverified callback.
+          final iosStatus = Platform.isIOS ? await _iosEntitlement() : null;
+          final verified = Platform.isIOS ? (iosStatus==1?true:iosStatus==0?false:null) : await _queryEntitlement();
+          if (verified == true || (verified == null && !Platform.isIOS)) {
+            await _cacheEntitlement(true);
+          } else if (verified == false) {
+            await _cacheEntitlement(false);
+          } else {
+            // StoreKit 1 compatibility: only a non-empty store verification payload.
+            if (iosStatus != -2 || purchase.verificationData.serverVerificationData.isEmpty) {
+              busy.value=false; _onComplete?.call(false); continue;
+            }
+            await _cacheEntitlement(true);
+          }
         }
         if (purchase.pendingCompletePurchase) {
           await _store.completePurchase(purchase);
@@ -98,6 +114,49 @@ class SupportService extends GetxController {
     } finally {
       _handling = false;
     }
+  }
+
+  Future<void> _cacheEntitlement(bool owned) async {
+    final prefs=await SharedPreferences.getInstance();
+    if(!await prefs.setBool(_entitlementKey,owned))throw StateError('Entitlement save failed');
+    bannerRemoved.value=owned;
+  }
+
+  Future<int?> _iosEntitlement() async {
+    try { return await const MethodChannel('daily_sudoku/surface').invokeMethod<int>('bannerEntitlement').timeout(const Duration(seconds:8)); }
+    catch (_) { return null; }
+  }
+
+  Future<bool?> _queryEntitlement() async {
+    if(!_enabled)return null;
+    try {
+      if(Platform.isIOS){
+        final status=await _iosEntitlement();
+        return status==1?true:status==0?false:null;
+      }
+      if(Platform.isAndroid){
+        final addition=_store.getPlatformAddition<InAppPurchaseAndroidPlatformAddition>();
+        final response=await addition.queryPastPurchases().timeout(const Duration(seconds:8));
+        if(response.error!=null)return null;
+        final matching=response.pastPurchases.where((p)=>p.productID==removeAdsId);
+        if(matching.any((p)=>p.status==PurchaseStatus.pending))return null;
+        return matching.any((p)=>p.status==PurchaseStatus.purchased||p.status==PurchaseStatus.restored);
+      }
+    }catch(_){}
+    return null;
+  }
+
+  /// Do not revoke cached ownership on timeout, offline errors or ambiguous iOS state.
+  Future<void> refreshEntitlement() async {
+    if(!_enabled||!entitlementLoaded.value||!available.value||busy.value||_handling||_checkingEntitlement)return;
+    _checkingEntitlement=true;
+    final revision=_purchaseRevision;
+    try {
+      final owned=await _queryEntitlement();
+      if(owned!=null&&revision==_purchaseRevision&&!_handling&&!busy.value&&owned!=bannerRemoved.value){
+        await _cacheEntitlement(owned);
+      }
+    }catch(_){}finally{_checkingEntitlement=false;}
   }
 
   Future<void> _loadProducts() async {
@@ -163,6 +222,7 @@ class SupportService extends GetxController {
     try { await _store.restorePurchases(); }
     catch (_) { _onComplete?.call(false); }
     finally { busy.value = false; }
+    await refreshEntitlement();
   }
 
   @override

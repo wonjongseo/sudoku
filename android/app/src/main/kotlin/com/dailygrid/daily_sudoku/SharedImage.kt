@@ -3,6 +3,10 @@ package com.dailygrid.daily_sudoku
 import android.content.Context
 import android.graphics.BitmapFactory
 import android.graphics.Bitmap
+import android.graphics.Canvas
+import android.graphics.Matrix
+import android.graphics.Paint
+import android.graphics.Color
 import com.google.mlkit.vision.text.Text
 import kotlin.math.abs
 import kotlin.math.roundToInt
@@ -88,6 +92,127 @@ object SharedImage {
         return "GRID1:" + cells.joinToString("")
     }
 
+    private fun score(grid: String?): Int {
+        if (grid == null || !grid.startsWith("GRID1:") || grid.length != 87) return -1
+        val values = grid.substring(6).map { it.digitToInt() }
+        var conflicts = 0
+        for (i in values.indices) if (values[i] > 0) for (j in 0 until i) {
+            if (values[i] == values[j] && (i/9 == j/9 || i%9 == j%9 ||
+                    (i/27 == j/27 && i%9/3 == j%9/3))) conflicts++
+        }
+        return values.count { it > 0 } - 5 * conflicts
+    }
+
+    // Locate the largest connected dark component (the connected grid lines)
+    // in a bounded thumbnail. Use its four extrema as a candidate quadrilateral.
+    // Failed geometry falls back to the original image; the user always reviews.
+    private fun rectify(bitmap: Bitmap): Bitmap? {
+        val scale = minOf(1.0, 420.0 / maxOf(bitmap.width, bitmap.height))
+        val w = maxOf(1, (bitmap.width * scale).roundToInt())
+        val h = maxOf(1, (bitmap.height * scale).roundToInt())
+        if (w < 80 || h < 80) return null
+        val thumb = Bitmap.createScaledBitmap(bitmap, w, h, true)
+        val pixels = IntArray(w*h)
+        thumb.getPixels(pixels,0,w,0,0,w,h)
+        if (thumb !== bitmap) thumb.recycle()
+        val dark = BooleanArray(pixels.size) { i ->
+            val p = pixels[i]
+            (((p shr 16) and 255)*299+((p shr 8) and 255)*587+(p and 255)*114)/1000 < 125
+        }
+        val queue = IntArray(pixels.size)
+        var biggest = 0
+        var corners: IntArray? = null
+        for (start in dark.indices) {
+            if (!dark[start]) continue
+            var head=0; var tail=1
+            queue[0]=start;dark[start]=false
+            var tl=start;var tr=start;var br=start;var bl=start
+            fun sum(i:Int)=i%w+i/w
+            fun diff(i:Int)=i%w-i/w
+            fun visit(i:Int) {
+                if (i>=0 && i<dark.size && dark[i]) { dark[i]=false;queue[tail++]=i }
+            }
+            while(head<tail){
+                val i=queue[head++];val x=i%w;val y=i/w
+                if(sum(i)<sum(tl))tl=i
+                if(diff(i)>diff(tr))tr=i
+                if(sum(i)>sum(br))br=i
+                if(diff(i)<diff(bl))bl=i
+                if(x>0)visit(i-1)
+                if(x<w-1)visit(i+1)
+                if(y>0)visit(i-w)
+                if(y<h-1)visit(i+w)
+            }
+            val set=intArrayOf(tl,tr,br,bl)
+            val xs=set.map{it%w};val ys=set.map{it/w}
+            if(tail>biggest && set.toSet().size==4 &&
+                xs.maxOrNull()!!-xs.minOrNull()!!>=w*.35 &&
+                ys.maxOrNull()!!-ys.minOrNull()!!>=h*.35){
+                biggest=tail;corners=set
+            }
+        }
+        val c=corners ?: return null
+        if(biggest < w*h*.015)return null
+        fun distance(a:Int,b:Int)=kotlin.math.hypot((a%w-b%w).toDouble(),(a/w-b/w).toDouble())
+        val lengths=(0..3).map{distance(c[it],c[(it+1)%4])}
+        if(lengths.minOrNull()!!<45 || lengths.maxOrNull()!!/lengths.minOrNull()!!>2.2)return null
+        val src=FloatArray(8)
+        for(i in 0..3){src[2*i]=(c[i]%w*bitmap.width.toDouble()/w).toFloat();src[2*i+1]=(c[i]/w*bitmap.height.toDouble()/h).toFloat()}
+        val dst=floatArrayOf(12f,12f,888f,12f,888f,888f,12f,888f)
+        val matrix=Matrix()
+        if(!matrix.setPolyToPoly(src,0,dst,0,4))return null
+        val corrected=Bitmap.createBitmap(900,900,Bitmap.Config.ARGB_8888)
+        val canvas=Canvas(corrected);canvas.drawColor(Color.WHITE)
+        canvas.drawBitmap(bitmap,matrix,Paint(Paint.FILTER_BITMAP_FLAG))
+        return corrected
+    }
+
+    private fun recognizeGrid(bitmap: Bitmap, complete: (String?) -> Unit) {
+        val recognizer=TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
+        var best: String?=null
+        var bestScore=-1
+        var fallback: String?=null
+        var base: Bitmap?=null
+        fun finish(){
+            recognizer.close()
+            base?.let{if(it!==bitmap&&!it.isRecycled)it.recycle()}
+            if(!bitmap.isRecycled)bitmap.recycle()
+            complete(if(bestScore>=8)best else fallback)
+        }
+        fun run(candidate: Bitmap, attempt: Int) {
+            try {
+                recognizer.process(InputImage.fromBitmap(candidate,0)).addOnCompleteListener { task ->
+                    Thread {
+                        try {
+                            if(task.isSuccessful){
+                                val recognized=task.result
+                                if(attempt==0)fallback=recognized.text.takeIf{it.length in 1..4096}
+                                val grid=gridCandidate(candidate,recognized)
+                                val rank=score(grid)
+                                if(rank>bestScore){best=grid;bestScore=rank}
+                            }
+                            if(candidate!==bitmap&&candidate!==base&&!candidate.isRecycled)candidate.recycle()
+                            if(bestScore>=25||attempt>=4){finish();return@Thread}
+                            if(attempt==0){
+                                base=rectify(bitmap)?:bitmap
+                                if(base!==bitmap){run(base!!,1);return@Thread}
+                            }
+                            val next=if(attempt==0)2 else attempt+1
+                            val rotation=Matrix().apply{postRotate((next-1)*90f)}
+                            val b=base?:bitmap
+                            val rotated=Bitmap.createBitmap(b,0,0,b.width,b.height,rotation,true)
+                            run(rotated,next)
+                        }catch(_:Exception){
+                            if(candidate!==bitmap&&candidate!==base&&!candidate.isRecycled)candidate.recycle()
+                            finish()
+                        }
+                    }.start()
+                }
+            }catch(_:Exception){finish()}
+        }
+        run(bitmap,0)
+    }
+
     fun recognize(context: Context, uri: Uri, complete: (String?) -> Unit) {
         if (uri.scheme != "content") { complete(null); return }
         Thread {
@@ -124,18 +249,7 @@ object SharedImage {
                         bitmap.recycle()
                         complete(code)
                     } else {
-                        val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
-                        recognizer.process(image).addOnCompleteListener { text ->
-                            Thread {
-                                try {
-                                    val candidate = if (text.isSuccessful) {
-                                        gridCandidate(bitmap, text.result) ?: text.result.text.takeIf { it.length in 1..4096 }
-                                    } else null
-                                    complete(candidate)
-                                } catch (_: Exception) { complete(null) }
-                                finally { recognizer.close(); bitmap.recycle() }
-                            }.start()
-                        }
+                        recognizeGrid(bitmap, complete)
                     }
                 }
             } catch (_: Exception) { complete(null) }

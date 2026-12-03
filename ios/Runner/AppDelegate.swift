@@ -6,6 +6,8 @@ import WatchConnectivity
 import UserNotifications
 import AVFoundation
 import ActivityKit
+import CryptoKit
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -13,6 +15,7 @@ import ActivityKit
   private var surfaceChannel: FlutterMethodChannel?
   private var backupPicker: BackupPicker?
   private let gameAudio = GameAudio()
+  private let nearby = NearbyRooms()
 
   override func application(
     _ application: UIApplication,
@@ -52,6 +55,47 @@ import ActivityKit
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
           }
+        case "raceAdvertise":
+          guard let port = call.arguments as? Int, (1...65535).contains(port) else { result(false); return }
+          self.nearby.advertise(port: port)
+          result(true)
+        case "raceStopAdvertise":
+          self.nearby.stopAdvertising(); result(nil)
+        case "raceDiscover":
+          self.nearby.discover(result: result)
+        case "raceCrypt":
+          guard let args = call.arguments as? [String: Any],
+                let key = (args["key"] as? FlutterStandardTypedData)?.data, key.count == 32,
+                let nonce = (args["nonce"] as? FlutterStandardTypedData)?.data, nonce.count == 12,
+                let data = (args["data"] as? FlutterStandardTypedData)?.data, data.count <= 2064,
+                let seal = args["seal"] as? Bool else {
+            result(FlutterError(code: "crypto", message: "Invalid frame", details: nil)); return
+          }
+          do {
+            let symmetric = SymmetricKey(data: key)
+            let iv = try AES.GCM.Nonce(data: nonce)
+            if seal {
+              let box = try AES.GCM.seal(data, using: symmetric, nonce: iv)
+              result(FlutterStandardTypedData(bytes: box.ciphertext + box.tag))
+            } else {
+              guard data.count >= 16 else {
+                result(FlutterError(code: "crypto", message: "Invalid frame", details: nil)); return
+              }
+              let box = try AES.GCM.SealedBox(nonce: iv, ciphertext: data.dropLast(16), tag: data.suffix(16))
+              result(FlutterStandardTypedData(bytes: try AES.GCM.open(box, using: symmetric)))
+            }
+          } catch {
+            result(FlutterError(code: "crypto", message: "Frame authentication failed", details: nil))
+          }
+        case "bannerEntitlement":
+          if #available(iOS 15.0, *) {
+            Task { @MainActor in
+              let latest = await StoreKit.Transaction.latest(for: "com.dailygrid.sudoku.remove_ads")
+              if case .verified(let transaction)? = latest {
+                result(transaction.revocationDate == nil && !transaction.isUpgraded ? 1 : 0)
+              } else { result(-1) }
+            }
+          } else { result(-2) }
         case "gameSound":
           guard let event = call.arguments as? String else { result(false); return }
           result(self.gameAudio.play(event))
@@ -64,6 +108,28 @@ import ActivityKit
           }
           DispatchQueue.main.async {
             UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+          }
+        case "icloudRead":
+          DispatchQueue.global(qos: .utility).async {
+            do {
+              let items = try CloudBackup.read()
+              DispatchQueue.main.async { result(items.map { FlutterStandardTypedData(bytes: $0) }) }
+            } catch {
+              DispatchQueue.main.async { result(FlutterError(code: "icloud", message: "iCloud backup unavailable", details: nil)) }
+            }
+          }
+        case "icloudWrite":
+          guard let bytes = (call.arguments as? FlutterStandardTypedData)?.data,
+                bytes.count <= CloudBackup.limit else {
+            result(FlutterError(code: "icloud", message: "Invalid backup", details: nil)); return
+          }
+          DispatchQueue.global(qos: .utility).async {
+            do {
+              try CloudBackup.write(bytes)
+              DispatchQueue.main.async { result(true) }
+            } catch {
+              DispatchQueue.main.async { result(FlutterError(code: "icloud", message: "iCloud backup unavailable", details: nil)) }
+            }
           }
         case "pickBackup":
           DispatchQueue.main.async { [weak self, weak controller] in
@@ -335,6 +401,127 @@ private final class SudokuLiveCoordinator {
         } else if UIApplication.shared.applicationState == .active {
             _ = try? Activity.request(attributes: SudokuActivityAttributes(sessionID: session),
                 content: content, pushType: nil)
+        }
+    }
+}
+
+private enum CloudBackup {
+    static let limit = 16 * 1024 * 1024
+    static let folderName = "SudokuSync"
+    static func folder() throws -> URL {
+        guard let root = FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.dailygrid.dailySudoku") else {
+            throw NSError(domain: "SudokuCloud", code: 1)
+        }
+        let folder = root.appendingPathComponent("Documents", isDirectory: true).appendingPathComponent(folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+    // Per-install snapshots, not a last-writer-wins database. Only this
+    // install's file is replaced; other devices' backups remain untouched.
+    static func filename() -> String {
+        let key = "sudoku.cloud.install"
+        if let existing = UserDefaults.standard.string(forKey: key), UUID(uuidString: existing) != nil {
+            return existing + ".json"
+        }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id + ".json"
+    }
+    static func read() throws -> [Data] {
+        let dir = try folder()
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey, .isRegularFileKey]
+        let own = filename()
+        let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+        let snapshots = urls.filter { $0.lastPathComponent != own && $0.pathExtension == "json" && UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }
+        guard snapshots.count <= 20 else { throw NSError(domain: "SudokuCloud", code: 2) }
+        var result: [Data] = [], total = 0
+        for url in snapshots {
+            let values = try url.resourceValues(forKeys: keys)
+            if values.isUbiquitousItem == true && values.ubiquitousItemDownloadingStatus != .current && values.ubiquitousItemDownloadingStatus != .downloaded {
+                try FileManager.default.startDownloadingUbiquitousItem(at: url)
+                throw NSError(domain: "SudokuCloud", code: 3)
+            }
+            guard values.isRegularFile == true, (values.fileSize ?? limit + 1) <= limit else {
+                throw NSError(domain: "SudokuCloud", code: 4)
+            }
+            var error: NSError?, inner: Error?, bytes: Data?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { coordinated in
+                do {
+                    let handle = try FileHandle(forReadingFrom: coordinated)
+                    defer { handle.closeFile() }
+                    let data = handle.readData(ofLength: limit + 1)
+                    guard data.count <= limit else { throw NSError(domain: "SudokuCloud", code: 4) }
+                    bytes = data
+                } catch { inner = error }
+            }
+            if let error = error { throw error }
+            if let inner = inner { throw inner }
+            guard let data = bytes else { throw NSError(domain: "SudokuCloud", code: 4) }
+            total += data.count
+            guard total <= 32 * 1024 * 1024 else { throw NSError(domain: "SudokuCloud", code: 5) }
+            result.append(data)
+        }
+        return result
+    }
+    static func write(_ data: Data) throws {
+        guard data.count <= limit else { throw NSError(domain: "SudokuCloud", code: 4) }
+        let url = try folder().appendingPathComponent(filename())
+        var error: NSError?, inner: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &error) { target in
+            do { try data.write(to: target, options: .atomic) } catch { inner = error }
+        }
+        if let error = error { throw error }
+        if let inner = inner { throw inner }
+    }
+}
+
+private final class NearbyRooms: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+    private let type = "_daily-sudoku._tcp."
+    private var publisher: NetService?
+    private var browser: NetServiceBrowser?
+    private var pending: [NetService] = []
+    private var found: [[String: Any]] = []
+    private var callback: FlutterResult?
+    private var token = UUID()
+
+    func advertise(port: Int) {
+        stopAdvertising()
+        let name = "Sudoku-" + UUID().uuidString.prefix(8)
+        let service = NetService(domain: "local.", type: type, name: String(name), port: Int32(port))
+        service.publish()
+        publisher = service
+    }
+    func stopAdvertising() { publisher?.stop(); publisher = nil }
+
+    func discover(result: @escaping FlutterResult) {
+        guard callback == nil else { result([]); return }
+        found = []; pending = []; callback = result
+        let browser = NetServiceBrowser()
+        browser.delegate = self
+        self.browser = browser
+        let current = UUID(); token = current
+        browser.searchForServices(ofType: type, inDomain: "local.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self = self, self.token == current else { return }
+            self.finish()
+        }
+    }
+    private func finish() {
+        let result = callback
+        callback = nil
+        browser?.stop(); browser = nil
+        pending.forEach { $0.stop() }; pending = []
+        result?(found)
+    }
+    func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        guard callback != nil, pending.count < 12 else { return }
+        pending.append(service); service.delegate = self; service.resolve(withTimeout: 3)
+    }
+    func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String : NSNumber]) { finish() }
+    func netServiceDidResolveAddress(_ sender: NetService) {
+        guard callback != nil, let host = sender.hostName, (1...65535).contains(sender.port) else { return }
+        if !found.contains(where: { $0["host"] as? String == host && $0["port"] as? Int == sender.port }) {
+            found.append(["name": sender.name, "host": host, "port": sender.port])
         }
     }
 }
