@@ -664,7 +664,7 @@ class _AppShellState extends State<AppShell>
   }
 
   Future<void> _localRace() async {
-    if (_busy || kIsWeb) return;
+    if (_busy || kIsWeb || ![TargetPlatform.iOS,TargetPlatform.android].contains(defaultTargetPlatform)) return;
     _modal = true;
     try { await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const LocalRaceView())); }
     finally { _modal = false; }
@@ -1662,7 +1662,7 @@ class _AppShellState extends State<AppShell>
             PopupMenuItem(value: 'timed', child: Text('surface_timed'.tr)),
             PopupMenuItem(value: 'smart', child: Text('surface_smart'.tr)),
             PopupMenuItem(value: 'creator', child: Text('surface_creator'.tr)),
-            if (!kIsWeb) PopupMenuItem(value: 'race', child: Text('surface_local_race'.tr)),
+            if (!kIsWeb && [TargetPlatform.iOS,TargetPlatform.android].contains(defaultTargetPlatform)) PopupMenuItem(value: 'race', child: Text('surface_local_race'.tr)),
           ],
         ),
       ],
