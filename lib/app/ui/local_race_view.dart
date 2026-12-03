@@ -116,7 +116,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   List<int> board = [];
   String? room, error;
   Uint8List? roomKey;
-  bool host = false, busy = false, started = false, disposed = false, ended = false, preparing = false;
+  bool host = false, busy = false, started = false, disposed = false, ended = false, preparing = false, discovering = false;
   int selected = 0, peerCorrect = 0;
   int generation = 0;
   int? ownFinish, peerFinish;
@@ -131,8 +131,12 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       if (busy || started || server != null) _end('surface_race_closed');
     }
   }
+  void _stopAdvertise() {
+    unawaited(const MethodChannel('daily_sudoku/surface').invokeMethod<void>('raceStopAdvertise').catchError((Object _){}));
+  }
   void _end(String? reason) {
     generation++;
+    _stopAdvertise();
     ended = true;
     deadline?.cancel(); ticker?.cancel(); clock.stop();
     final s=server;server=null;if(s!=null)unawaited(s.close());
@@ -169,6 +173,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       final opened=await ServerSocket.bind(ips.first,0);
       if(!mounted||ended||attempt!=generation){await opened.close();return;}
       server=opened;
+      unawaited(const MethodChannel('daily_sudoku/surface').invokeMethod<bool>('raceAdvertise',opened.port).then<void>((_){}).catchError((Object _){}));
       setState(()=>room='${ips.first.address}:${opened.port}:${base64Url.encode(roomKey!)}');
       _timeout(const Duration(minutes:3));
       opened.listen((socket){
@@ -177,6 +182,35 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
         _timeout(const Duration(seconds:20));
       },onError:(Object _)=>_end('surface_race_closed'));
     }catch(_){if(mounted&&!ended&&attempt==generation)_end('surface_race_error');}
+  }
+  Future<void> _discover() async {
+    if(busy||started||discovering)return;
+    setState(()=>discovering=true);
+    try{
+      final values=await const MethodChannel('daily_sudoku/surface').invokeListMethod<dynamic>('raceDiscover')??[];
+      final rooms=<({String name,String ip,int port})>[];
+      for(final value in values.take(12)){
+        if(value is! Map||value['host'] is! String||value['port'] is! int)continue;
+        final host=value['host'] as String,port=value['port'] as int;
+        if(port<1||port>65535)continue;
+        try{
+          final addresses=await InternetAddress.lookup(host,type:InternetAddressType.IPv4).timeout(const Duration(seconds:2));
+          final private=addresses.where((a)=>privateIpv4(a.address)).toList();
+          if(private.isNotEmpty)rooms.add((name:value['name']?.toString()??'Sudoku',ip:private.first.address,port:port));
+        }catch(_){}
+      }
+      if(!mounted||busy||started)return;
+      if(rooms.isEmpty){Get.snackbar('surface_local_race'.tr,'surface_race_none'.tr);return;}
+      final choice=await showDialog<String>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text('surface_race_discover'.tr),scrollable:true,
+        content:Column(mainAxisSize:MainAxisSize.min,children:[
+          Text('surface_race_discover_help'.tr),
+          for(final room in rooms)ListTile(title:Text(room.name),subtitle:Text('${room.ip}:${room.port}'),
+            onTap:()=>Navigator.pop(ctx,'${room.ip}:${room.port}:')),
+        ]),actions:[TextButton(onPressed:()=>Navigator.pop(ctx),child:Text('cancel'.tr))]));
+      if(choice!=null&&mounted)entry.text=choice;
+    }catch(_){if(mounted)Get.snackbar('surface_local_race'.tr,'surface_race_none'.tr);}
+    finally{if(mounted)setState(()=>discovering=false);}
   }
   Future<void> _join() async {
     if(busy||started)return;
@@ -213,6 +247,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     if(!started){
       if(host&&type=='join'&&!preparing){
         preparing=true;
+        _stopAdvertise();
         final s=server;server=null;if(s!=null)unawaited(s.close());
         wire?.send({'type':'puzzle','code':PuzzleCode.encode(puzzle!,Difficulty.easy)});
       }else if(!host&&type=='puzzle'&&!preparing&&msg['code'] is String&&
@@ -263,8 +298,9 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
             TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:room!)),child:Text('copy'.tr)),
           ],
           TextField(controller:entry,enabled:!busy,decoration:const InputDecoration(hintText:'IP:port:…')),
-          OutlinedButton(onPressed:busy?null:_join,child:Text('surface_race_join'.tr)),
-          if(busy) const LinearProgressIndicator(),
+          OutlinedButton(onPressed:busy||discovering?null:_discover,child:Text('surface_race_discover'.tr)),
+          OutlinedButton(onPressed:busy||discovering?null:_join,child:Text('surface_race_join'.tr)),
+          if(busy||discovering) const LinearProgressIndicator(),
         ]else...[
           Text('${'surface_race_you'.tr} · $correct/$total · ${ownFinish??clock.elapsed.inSeconds}s'),
           LinearProgressIndicator(value:total==0?0:correct/total),
