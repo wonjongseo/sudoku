@@ -43,8 +43,9 @@ struct WatchComplicationView: View {
             if family == .accessoryCircular {
                 ZStack { AccessoryWidgetBackground(); Image(systemName: entry.solved ? "checkmark" : "square.grid.3x3") }
             } else {
-                Label(entry.solved ? "native_watch_done" : "native_watch_title",
-                      systemImage: entry.solved ? "checkmark.circle" : "square.grid.3x3")
+                Label { Text(LocalizedStringKey(entry.solved ? "native_watch_done" : "native_watch_title")) } icon: {
+                    Image(systemName: entry.solved ? "checkmark.circle" : "square.grid.3x3")
+                }
                     .font(.caption2)
             }
         }.widgetURL(URL(string: "daily-sudoku-watch://daily"))
