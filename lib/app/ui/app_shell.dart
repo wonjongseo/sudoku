@@ -1117,7 +1117,8 @@ class _AppShellState extends State<AppShell>
                   : _settings(),
             ),
             // One stable banner instance across tabs; no UI obstruction offline.
-            SudokuBanner(service: ads),
+            Obx(() => !supportService.entitlementLoaded.value || supportService.bannerRemoved.value
+                ? const SizedBox.shrink() : SudokuBanner(service: ads)),
           ],
         ),
       ),
@@ -2720,11 +2721,9 @@ class _AppShellState extends State<AppShell>
           title: Text(
             (useLogicalHint ? 'logicalHint' : 'selectedCellHint').tr,
           ),
-          content: SingleChildScrollView(
-            child: Text(
-              '${(hint?.explanationKey ?? 'selectedCellReveal').tr}\n${'hintCells'.tr}: ${cells.map((i) => 'R${i ~/ 9 + 1}C${i % 9 + 1}').join(', ')}\n$description',
-            ),
-          ),
+          content: HintExplanation(explanation: (hint?.explanationKey ?? 'selectedCellReveal').tr,
+            location: '${'hintCells'.tr}: ${cells.map((i) => 'R${i ~/ 9 + 1}C${i % 9 + 1}').join(', ')}',
+            answer: description),
           actions: [
             TextButton(
               onPressed: () => Get.back(result: false),
@@ -3702,6 +3701,10 @@ class _AppShellState extends State<AppShell>
       ),
       ListTile(title: Text('saved'.tr), leading: const Icon(Icons.offline_pin)),
       const Divider(height: 30),
+      Obx(() => ListTile(leading: const Icon(Icons.hide_source),
+        title: Text('surface_remove_ads'.tr),
+        subtitle: Text(supportService.bannerRemoved.value ? 'surface_ads_removed'.tr : 'surface_remove_ads_help'.tr),
+        trailing: const Icon(Icons.chevron_right), onTap: _openAdRemoval)),
       ListTile(
         leading: const Icon(Icons.favorite_outline),
         title: Text('support'.tr),
@@ -3849,6 +3852,32 @@ class _AppShellState extends State<AppShell>
         content: Text(success ? 'supportThanks'.tr : 'purchaseFailed'.tr),
       ),
     );
+  }
+
+  Future<void> _openAdRemoval() async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      await supportService.initialize(onComplete: _purchaseMessage);
+      if (!mounted) return;
+      await showDialog<void>(context: context, builder: (ctx) => Obx(() {
+        final product = supportService.removeAdsProduct.value;
+        final owned = supportService.bannerRemoved.value;
+        final busy = supportService.busy.value;
+        return AlertDialog(title: Text('surface_remove_ads'.tr), scrollable: true,
+          content: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text('surface_remove_ads_help'.tr),
+              if (owned) Text('surface_ads_removed'.tr)
+              else if (product == null) Text('supportUnavailable'.tr)
+              else FilledButton(onPressed: busy ? null : supportService.buyAdRemoval, child: Text(product.price)),
+              TextButton(onPressed: busy || !supportService.available.value ? null : supportService.restoreAdRemoval,
+                child: Text('surface_restore_purchase'.tr)),
+              if (busy) const LinearProgressIndicator(),
+            ]),
+          actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text('close'.tr))]);
+      }));
+    } finally { _modal = false; }
   }
 
   Future<void> _openSupport() async {
