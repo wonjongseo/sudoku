@@ -52,6 +52,19 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_ok': 'Test ad SDK connected',
     'surface_ad_test_sdk_fail': 'SDK connection failed: check network and logs',
     'surface_ad_test_error': 'Test ad error: check logs',
+    'surface_feedback_bug': 'Report a bug',
+    'surface_feedback_contact': 'Contact us',
+    'surface_feedback_details': 'Describe your question or issue:',
+    'surface_feedback_steps': 'Steps to reproduce:',
+    'surface_feedback_environment': 'App version / OS (optional):',
+    'surface_feedback_open': 'Open email app',
+    'surface_feedback_copy': 'Copy email and template',
+    'surface_feedback_note':
+        'Review and send the message yourself. No data is sent automatically.',
+    'surface_feedback_unavailable':
+        'No email app could be opened. Copy the template instead.',
+    'surface_feedback_copied': 'Copied to clipboard',
+    'surface_feedback_copy_failed': 'Could not copy. Select the text manually.',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -101,6 +114,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_ok': '테스트 광고 SDK 연결 완료',
     'surface_ad_test_sdk_fail': 'SDK 연결 실패: 네트워크 및 실행 로그 확인',
     'surface_ad_test_error': '테스트 광고 오류: 실행 로그 확인',
+    'surface_feedback_bug': '버그 신고',
+    'surface_feedback_contact': '문의하기',
+    'surface_feedback_details': '문의 또는 문제 내용을 적어 주세요:',
+    'surface_feedback_steps': '문제 재현 순서:',
+    'surface_feedback_environment': '앱 버전 / OS (선택):',
+    'surface_feedback_open': '메일 앱 열기',
+    'surface_feedback_copy': '메일 주소 및 양식 복사',
+    'surface_feedback_note': '메일 내용을 확인한 후 직접 보내 주세요. 자동으로 전송되는 데이터는 없습니다.',
+    'surface_feedback_unavailable': '메일 앱을 열 수 없습니다. 대신 양식을 복사해 주세요.',
+    'surface_feedback_copied': '클립보드에 복사했습니다.',
+    'surface_feedback_copy_failed': '복사하지 못했습니다. 텍스트를 직접 선택해 주세요.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -150,6 +174,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_ok': 'テスト広告 SDK 接続済み',
     'surface_ad_test_sdk_fail': 'SDK 接続失敗：ネットワークとログを確認',
     'surface_ad_test_error': 'テスト広告エラー：ログを確認',
+    'surface_feedback_bug': '不具合を報告',
+    'surface_feedback_contact': 'お問い合わせ',
+    'surface_feedback_details': 'お問い合わせ・問題の内容：',
+    'surface_feedback_steps': '再現手順：',
+    'surface_feedback_environment': 'アプリのバージョン / OS（任意）：',
+    'surface_feedback_open': 'メールアプリを開く',
+    'surface_feedback_copy': '宛先とテンプレートをコピー',
+    'surface_feedback_note': '内容を確認してご自身で送信してください。データは自動送信されません。',
+    'surface_feedback_unavailable': 'メールアプリを開けません。代わりにテンプレートをコピーしてください。',
+    'surface_feedback_copied': 'クリップボードにコピーしました。',
+    'surface_feedback_copy_failed': 'コピーできません。テキストを直接選択してください。',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -199,6 +234,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_ok': '测试广告 SDK 已连接',
     'surface_ad_test_sdk_fail': 'SDK 连接失败：请检查网络和日志',
     'surface_ad_test_error': '测试广告错误：请检查日志',
+    'surface_feedback_bug': '报告错误',
+    'surface_feedback_contact': '联系我们',
+    'surface_feedback_details': '请描述您的问题：',
+    'surface_feedback_steps': '复现步骤：',
+    'surface_feedback_environment': '应用版本 / 系统（选填）：',
+    'surface_feedback_open': '打开邮件应用',
+    'surface_feedback_copy': '复制邮箱和模板',
+    'surface_feedback_note': '请确认内容后自行发送。不会自动发送数据。',
+    'surface_feedback_unavailable': '无法打开邮件应用，请复制模板。',
+    'surface_feedback_copied': '已复制到剪贴板',
+    'surface_feedback_copy_failed': '无法复制，请手动选择文本。',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -248,6 +294,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_ok': '測試廣告 SDK 已連線',
     'surface_ad_test_sdk_fail': 'SDK 連線失敗：請檢查網路和日誌',
     'surface_ad_test_error': '測試廣告錯誤：請檢查日誌',
+    'surface_feedback_bug': '回報錯誤',
+    'surface_feedback_contact': '聯絡我們',
+    'surface_feedback_details': '請描述您的問題：',
+    'surface_feedback_steps': '重現步驟：',
+    'surface_feedback_environment': '應用程式版本 / 系統（選填）：',
+    'surface_feedback_open': '開啟郵件應用程式',
+    'surface_feedback_copy': '複製信箱與範本',
+    'surface_feedback_note': '請確認內容後自行傳送。不會自動傳送資料。',
+    'surface_feedback_unavailable': '無法開啟郵件應用程式，請改為複製範本。',
+    'surface_feedback_copied': '已複製到剪貼簿',
+    'surface_feedback_copy_failed': '無法複製，請手動選取文字。',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -304,6 +361,20 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_fail':
         'Falló la conexión del SDK: revisa la red y los registros',
     'surface_ad_test_error': 'Error de anuncio de prueba: revisa los registros',
+    'surface_feedback_bug': 'Informar de un error',
+    'surface_feedback_contact': 'Contáctanos',
+    'surface_feedback_details': 'Describe tu consulta o problema:',
+    'surface_feedback_steps': 'Pasos para reproducir:',
+    'surface_feedback_environment': 'Versión de la app / SO (opcional):',
+    'surface_feedback_open': 'Abrir app de correo',
+    'surface_feedback_copy': 'Copiar correo y plantilla',
+    'surface_feedback_note':
+        'Revisa y envía el mensaje. No se envían datos automáticamente.',
+    'surface_feedback_unavailable':
+        'No se pudo abrir el correo. Copia la plantilla.',
+    'surface_feedback_copied': 'Copiado al portapapeles',
+    'surface_feedback_copy_failed':
+        'No se pudo copiar. Selecciona el texto manualmente.',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -361,6 +432,21 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_fail':
         'Échec de connexion du SDK : vérifiez le réseau et les journaux',
     'surface_ad_test_error': 'Erreur d’annonce de test : vérifiez les journaux',
+    'surface_feedback_bug': 'Signaler un bug',
+    'surface_feedback_contact': 'Nous contacter',
+    'surface_feedback_details': 'Décrivez votre question ou problème :',
+    'surface_feedback_steps': 'Étapes de reproduction :',
+    'surface_feedback_environment':
+        'Version de l’application / OS (facultatif) :',
+    'surface_feedback_open': 'Ouvrir la messagerie',
+    'surface_feedback_copy': 'Copier adresse et modèle',
+    'surface_feedback_note':
+        'Vérifiez et envoyez le message vous-même. Aucune donnée n’est envoyée automatiquement.',
+    'surface_feedback_unavailable':
+        'Impossible d’ouvrir la messagerie. Copiez le modèle.',
+    'surface_feedback_copied': 'Copié dans le presse-papiers',
+    'surface_feedback_copy_failed':
+        'Copie impossible. Sélectionnez le texte manuellement.',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -418,6 +504,20 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_fail':
         'SDK-Verbindung fehlgeschlagen: Netzwerk und Protokolle prüfen',
     'surface_ad_test_error': 'Testanzeigenfehler: Protokolle prüfen',
+    'surface_feedback_bug': 'Fehler melden',
+    'surface_feedback_contact': 'Kontakt',
+    'surface_feedback_details': 'Beschreiben Sie Ihre Frage oder Ihr Problem:',
+    'surface_feedback_steps': 'Schritte zur Reproduktion:',
+    'surface_feedback_environment': 'App-Version / Betriebssystem (optional):',
+    'surface_feedback_open': 'E-Mail-App öffnen',
+    'surface_feedback_copy': 'Adresse und Vorlage kopieren',
+    'surface_feedback_note':
+        'Prüfen und senden Sie die Nachricht selbst. Es werden keine Daten automatisch gesendet.',
+    'surface_feedback_unavailable':
+        'E-Mail-App konnte nicht geöffnet werden. Kopieren Sie die Vorlage.',
+    'surface_feedback_copied': 'In die Zwischenablage kopiert',
+    'surface_feedback_copy_failed':
+        'Kopieren fehlgeschlagen. Markieren Sie den Text manuell.',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -474,6 +574,20 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_ad_test_sdk_fail':
         'Falha na conexão do SDK: confira a rede e os logs',
     'surface_ad_test_error': 'Erro no anúncio de teste: confira os logs',
+    'surface_feedback_bug': 'Relatar um erro',
+    'surface_feedback_contact': 'Fale conosco',
+    'surface_feedback_details': 'Descreva sua dúvida ou problema:',
+    'surface_feedback_steps': 'Etapas para reproduzir:',
+    'surface_feedback_environment': 'Versão do app / SO (opcional):',
+    'surface_feedback_open': 'Abrir app de e-mail',
+    'surface_feedback_copy': 'Copiar endereço e modelo',
+    'surface_feedback_note':
+        'Revise e envie a mensagem. Nenhum dado é enviado automaticamente.',
+    'surface_feedback_unavailable':
+        'Não foi possível abrir o e-mail. Copie o modelo.',
+    'surface_feedback_copied': 'Copiado para a área de transferência',
+    'surface_feedback_copy_failed':
+        'Não foi possível copiar. Selecione o texto manualmente.',
   },
 };
 // dart format on
