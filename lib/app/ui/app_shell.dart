@@ -24,6 +24,7 @@ import 'ad_test_panel.dart';
 import 'game_over_view.dart';
 import 'feedback_dialog.dart';
 import 'practice_extras.dart';
+import 'specialist_practice_view.dart';
 import '../features/retention_tools.dart';
 import '../features/challenge_tools.dart';
 import 'challenge_extras.dart';
@@ -441,6 +442,13 @@ class _AppShellState extends State<AppShell>
       _modal = false;
     }
     if (example && mounted) await _academy();
+  }
+
+  Future<void> _specialist() async {
+    if (_busy) return;
+    _modal = true;
+    try { await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const SpecialistPracticeView())); }
+    finally { _modal = false; }
   }
 
   Future<void> _variant() async {
@@ -1574,6 +1582,8 @@ class _AppShellState extends State<AppShell>
               unawaited(_quick());
             } else if (option == 'variant') {
               unawaited(_variant());
+            } else if (option == 'specialist') {
+              unawaited(_specialist());
             } else if (option == 'favorites') {
               unawaited(_showFavorites());
             } else if (option == 'endless' || option == 'timed') {
@@ -1594,6 +1604,7 @@ class _AppShellState extends State<AppShell>
             PopupMenuItem(value: 'micro', child: Text('surface_mini'.tr)),
             PopupMenuItem(value: 'quick', child: Text('surface_quick'.tr)),
             PopupMenuItem(value: 'variant', child: Text('surface_variant'.tr)),
+            PopupMenuItem(value: 'specialist', child: Text('surface_specialist_title'.tr)),
             PopupMenuItem(value: 'favorites', child: Text('surface_favorites'.tr)),
             PopupMenuItem(value: 'guide', child: Text('surface_guide'.tr)),
             PopupMenuItem(value: 'endless', child: Text('surface_endless'.tr)),
