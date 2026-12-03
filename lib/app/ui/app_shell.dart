@@ -2249,7 +2249,7 @@ class _AppShellState extends State<AppShell>
                 hintedCells.clear();
               });
               final armed = _armedNumber;
-              if (_numberFirst && armed != null && (!_hideCompleted || noteMode || !numberComplete(game!.board, game!.solution, armed))) {
+              if (_numberFirst && armed != null && game!.puzzle[i] == 0 && (noteMode ? game!.board[i] == 0 : game!.board[i] != armed) && (!_hideCompleted || noteMode || !numberComplete(game!.board, game!.solution, armed))) {
                 unawaited(_input(armed));
               } else { unawaited(_save()); }
             },
@@ -2807,7 +2807,7 @@ class _AppShellState extends State<AppShell>
     active.noteMode = noteMode;
     try {
       final previousBest = personalBest(records, active.difficulty.name, active.origin);
-      final newBest = won && (previousBest == null || active.elapsedSeconds < previousBest);
+      final newBest = won && active.practiceMode != true && (previousBest == null || active.elapsedSeconds < previousBest);
       await store.finishGame(active, {
         'personalBest': newBest,
         'wrongEntries': [for (final action in active.actionHistory) if (action['wrong'] == true) action['index']],
