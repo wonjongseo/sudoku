@@ -1,6 +1,7 @@
 import WidgetKit
 import SwiftUI
 import AppIntents
+import ActivityKit
 
 struct PuzzleEntry: TimelineEntry {
     let date: Date
@@ -172,8 +173,39 @@ struct DailyControl: ControlWidget {
 struct SudokuWidgetBundle: WidgetBundle {
     var body: some Widget {
         SudokuWidget()
+        if #available(iOSApplicationExtension 16.2, *) { SudokuLiveWidget() }
         if #available(iOSApplicationExtension 18.0, *) {
             DailyControl()
+        }
+    }
+}
+
+@available(iOSApplicationExtension 16.2, *)
+struct SudokuLiveWidget: Widget {
+    var body: some WidgetConfiguration {
+        ActivityConfiguration(for: SudokuActivityAttributes.self) { context in
+            HStack(spacing: 12) {
+                Image(systemName: "square.grid.3x3.fill").font(.title2)
+                VStack(alignment: .leading) {
+                    Text("Daily Sudoku").font(.headline)
+                    ProgressView(value: Double(context.state.correct), total: Double(max(1, context.state.total)))
+                }
+                Text("\(context.state.correct)/\(context.state.total)").monospacedDigit()
+            }.padding().widgetURL(URL(string: "daily-sudoku://route/resumeNormal"))
+        } dynamicIsland: { context in
+            DynamicIsland {
+                DynamicIslandExpandedRegion(.leading) { Image(systemName: "square.grid.3x3.fill") }
+                DynamicIslandExpandedRegion(.trailing) { Text("\(context.state.correct)/\(context.state.total)") }
+                DynamicIslandExpandedRegion(.bottom) {
+                    ProgressView(value: Double(context.state.correct), total: Double(max(1, context.state.total)))
+                }
+            } compactLeading: {
+                Image(systemName: "square.grid.3x3")
+            } compactTrailing: {
+                Text("\(context.state.correct)/\(context.state.total)").font(.caption2)
+            } minimal: {
+                Image(systemName: "square.grid.3x3")
+            }.widgetURL(URL(string: "daily-sudoku://route/resumeNormal"))
         }
     }
 }
