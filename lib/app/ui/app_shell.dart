@@ -25,6 +25,8 @@ import 'game_over_view.dart';
 import 'feedback_dialog.dart';
 import 'practice_extras.dart';
 import '../features/retention_tools.dart';
+import '../features/challenge_tools.dart';
+import 'challenge_extras.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
@@ -127,6 +129,9 @@ class _AppShellState extends State<AppShell>
   String _recordFilter = 'classic';
   int _recordDays = 0;
   bool _soundEnabled = false;
+  bool _numberFirst = false, _focusMode = false, _hideCompleted = true;
+  String _handLayout = 'center', _gridStyle = 'classic';
+  int? _armedNumber;
   String _numberFont = 'default';
   bool _guideSeen = false;
   final Set<String> _favorites = {};
@@ -188,7 +193,10 @@ class _AppShellState extends State<AppShell>
       final playing = tab == 0 && _canPlay;
       if (playing) {
         game!.elapsedSeconds++;
-        if (game!.elapsedSeconds % 5 == 0) _save();
+        if (game!.origin == 'timed' && game!.elapsedSeconds >= timedLimitSeconds) {
+          game!.status = 'over';
+          unawaited(_finish(false));
+        } else if (game!.elapsedSeconds % 5 == 0) { _save(); }
       }
       if (dateChanged) unawaited(_publishSurface());
       if (!_busy) unawaited(_drainActions());
@@ -265,6 +273,11 @@ class _AppShellState extends State<AppShell>
         colorFriendly = prefs['colorFriendly'] as bool? ?? false;
         hapticsEnabled = prefs['hapticsEnabled'] as bool? ?? true;
         _soundEnabled = prefs['soundEnabled'] == true;
+        _numberFirst = prefs['numberFirst'] == true;
+        _focusMode = prefs['focusMode'] == true;
+        _hideCompleted = prefs['hideCompleted'] != false;
+        _handLayout = ['left', 'center', 'right'].contains(prefs['handLayout']) ? prefs['handLayout'] as String : 'center';
+        _gridStyle = ['classic', 'soft', 'strong'].contains(prefs['gridStyle']) ? prefs['gridStyle'] as String : 'classic';
         _numberFont = const ['default', 'mono', 'serif'].contains(prefs['numberFont'])
             ? prefs['numberFont'] as String : 'default';
         _guideSeen = prefs['guideSeen'] != false;
@@ -297,6 +310,7 @@ class _AppShellState extends State<AppShell>
 
   void _adopt(GameState? next) {
     game = next;
+    _armedNumber = null;
     undo.clear();
     redo.clear();
     hintedCells.clear();
@@ -580,6 +594,44 @@ class _AppShellState extends State<AppShell>
     }
   }
 
+  Future<void> _challenge(String mode) async {
+    if (_busy) return;
+    if (_slots.containsKey(mode)) {
+      await _resumeSlot(mode);
+    } else {
+      await _newGame(recommendedDifficulty(records), challengeOrigin: mode);
+    }
+  }
+
+  Future<void> _creator() async {
+    if (_busy) return;
+    _modal = true;
+    String? code;
+    try {
+      code = await Navigator.push<String>(context,
+        MaterialPageRoute(builder: (_) => const PuzzleCreatorView()));
+    } finally { _modal = false; }
+    if (code != null && mounted) await _importPuzzle(initial: code);
+  }
+
+  Future<void> _shareCalendar(DateTime month) async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      final box = context.findRenderObject() as RenderBox?;
+      final origin = box == null ? null : box.localToGlobal(Offset.zero) & box.size;
+      final days = dailyWins(records);
+      final card = await calendarShareCard(month, days, 'appTitle'.tr,
+        'surface_month'.tr, MaterialLocalizations.of(context).narrowWeekdays);
+      if (!mounted) return;
+      await SharePlus.instance.share(ShareParams(files: [card],
+        text: 'Daily Sudoku · ${month.year}-${month.month.toString().padLeft(2, '0')}',
+        sharePositionOrigin: origin));
+    } catch (_) {
+      if (mounted) Get.snackbar('appTitle'.tr, 'shareFailed'.tr);
+    } finally { _modal = false; }
+  }
+
   Future<void> _quick() async {
     if (_busy) return;
     if (_slots.containsKey('quick')) {
@@ -640,6 +692,8 @@ class _AppShellState extends State<AppShell>
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
           'soundEnabled': _soundEnabled,
+          'numberFirst': _numberFirst, 'focusMode': _focusMode,
+          'hideCompleted': _hideCompleted, 'handLayout': _handLayout, 'gridStyle': _gridStyle,
           'numberFont': _numberFont,
           'guideSeen': _guideSeen,
           'favorites': _favorites.toList(),
@@ -664,6 +718,7 @@ class _AppShellState extends State<AppShell>
     List<int>? imported,
     bool quick = false,
     bool replay = false,
+    String? challengeOrigin,
   }) async {
     if (generating || _finishing || _hintBusy || _switching) return;
     if (_pendingFinish) {
@@ -709,9 +764,10 @@ class _AppShellState extends State<AppShell>
         status: 'playing',
         startedAt: DateTime.now().toUtc(),
         dailyDate: dailyDate,
-        origin: replay ? 'replay' : quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal',
-        practiceMode: dailyDate == null && practice,
+        origin: challengeOrigin ?? (replay ? 'replay' : quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal'),
+        practiceMode: challengeOrigin == null && dailyDate == null && practice,
       );
+      _armedNumber = null;
       undo.clear();
       redo.clear();
       hintedCells.clear();
@@ -1159,9 +1215,11 @@ class _AppShellState extends State<AppShell>
                 )
               : _board(side),
         );
-        final controls = Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [_toolbox(), const SizedBox(height: 8), _numberPad()],
+        final controls = Align(
+          alignment: _handLayout == 'left' ? Alignment.centerLeft : _handLayout == 'right' ? Alignment.centerRight : Alignment.center,
+          child: ConstrainedBox(constraints: BoxConstraints(maxWidth: !wide && _handLayout != 'center' ? math.min(420.0, width * .87) : double.infinity),
+            child: Column(mainAxisSize: MainAxisSize.min,
+              children: [_toolbox(), const SizedBox(height: 8), _numberPad()])),
         );
         final playArea = Center(
           child: SingleChildScrollView(
@@ -1178,15 +1236,15 @@ class _AppShellState extends State<AppShell>
                 children: [
                   inset(_topBar()),
                   const SizedBox(height: 8),
-                  inset(_gameMetrics()),
+                  if (!_focusMode || game!.origin == 'timed') inset(_gameMetrics()),
                   const SizedBox(height: 12),
                   if (wide)
                     Row(
                       crossAxisAlignment: CrossAxisAlignment.center,
                       children: [
-                        board,
+                        if (_handLayout == 'left') Expanded(child: controls) else board,
                         const SizedBox(width: 20),
-                        Expanded(child: controls),
+                        if (_handLayout == 'left') board else Expanded(child: controls),
                       ],
                     )
                   else ...[
@@ -1350,11 +1408,11 @@ class _AppShellState extends State<AppShell>
               'difficulty'.tr,
               _difficultyLabel(active.difficulty),
             ),
-            if (showTimer)
+            if (showTimer || active.origin == 'timed')
               metric(
                 Icons.timer_outlined,
                 'time'.tr,
-                _time(active.elapsedSeconds),
+                _time(active.origin == 'timed' ? (timedLimitSeconds - active.elapsedSeconds).clamp(0, timedLimitSeconds) : active.elapsedSeconds),
               ),
             metric(
               active.mistakes > 0 ? Icons.heart_broken : Icons.favorite_border,
@@ -1495,6 +1553,12 @@ class _AppShellState extends State<AppShell>
               unawaited(_variant());
             } else if (option == 'favorites') {
               unawaited(_showFavorites());
+            } else if (option == 'endless' || option == 'timed') {
+              unawaited(_challenge(option));
+            } else if (option == 'smart') {
+              unawaited(_confirmNew(recommendedDifficulty(records)));
+            } else if (option == 'creator') {
+              unawaited(_creator());
             } else if (option == 'guide') {
               unawaited(_guide());
             } else {
@@ -1507,6 +1571,10 @@ class _AppShellState extends State<AppShell>
             PopupMenuItem(value: 'variant', child: Text('surface_variant'.tr)),
             PopupMenuItem(value: 'favorites', child: Text('surface_favorites'.tr)),
             PopupMenuItem(value: 'guide', child: Text('surface_guide'.tr)),
+            PopupMenuItem(value: 'endless', child: Text('surface_endless'.tr)),
+            PopupMenuItem(value: 'timed', child: Text('surface_timed'.tr)),
+            PopupMenuItem(value: 'smart', child: Text('surface_smart'.tr)),
+            PopupMenuItem(value: 'creator', child: Text('surface_creator'.tr)),
           ],
         ),
       ],
@@ -1861,7 +1929,12 @@ class _AppShellState extends State<AppShell>
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
-                game?.origin == 'quick' ? 'surface_quick_short'.tr : (game?.dailyDate != null ? 'daily' : 'play').tr,
+                switch (game?.origin) {
+                  'quick' => 'surface_quick_short'.tr,
+                  'endless' => 'surface_endless'.tr,
+                  'timed' => 'surface_timed'.tr,
+                  _ => (game?.dailyDate != null ? 'daily' : 'play').tr,
+                },
                 style: const TextStyle(fontWeight: FontWeight.w800),
               ),
               Text(
@@ -1879,7 +1952,7 @@ class _AppShellState extends State<AppShell>
         PopupMenuButton<String>(
           icon: const Icon(Icons.more_vert),
           itemBuilder: (_) => [
-            for (final key in ['daily', 'replay', 'puzzleCode', 'importCode'])
+            for (final key in ['daily', 'replay', 'puzzleCode', 'importCode', 'surface_focus'])
               PopupMenuItem(value: key, child: Text(key.tr)),
           ],
           onSelected: (value) {
@@ -1887,6 +1960,7 @@ class _AppShellState extends State<AppShell>
             if (value == 'replay') _replay();
             if (value == 'puzzleCode') _showCode();
             if (value == 'importCode') _importPuzzle();
+            if (value == 'surface_focus') { setState(() => _focusMode = !_focusMode); unawaited(_save()); }
           },
         ),
         PopupMenuButton<Difficulty>(
@@ -2077,7 +2151,7 @@ class _AppShellState extends State<AppShell>
                     : (col == 2 || col == 5
                           ? const Color(0xff697788)
                           : const Color(0xffcbd2da)),
-                width: col == 2 || col == 5 ? 1.6 : .7,
+                width: gridLineWidth(_gridStyle, col == 2 || col == 5),
               ),
               bottom: BorderSide(
                 color: _isDark
@@ -2087,7 +2161,7 @@ class _AppShellState extends State<AppShell>
                     : (row == 2 || row == 5
                           ? const Color(0xff697788)
                           : const Color(0xffcbd2da)),
-                width: row == 2 || row == 5 ? 1.6 : .7,
+                width: gridLineWidth(_gridStyle, row == 2 || row == 5),
               ),
             ),
           ),
@@ -2174,7 +2248,10 @@ class _AppShellState extends State<AppShell>
                 selected = i;
                 hintedCells.clear();
               });
-              unawaited(_save());
+              final armed = _armedNumber;
+              if (_numberFirst && armed != null && (!_hideCompleted || noteMode || !numberComplete(game!.board, game!.solution, armed))) {
+                unawaited(_input(armed));
+              } else { unawaited(_save()); }
             },
             child: invalid &&
                     _hasMistakeFeedback &&
@@ -2322,19 +2399,22 @@ class _AppShellState extends State<AppShell>
             child: Semantics(
               label: '$n, ${'remaining'.tr} ${9 - counts[n]}',
               button: true,
-              selected: game!.board[selected] == n,
+              selected: _numberFirst ? _armedNumber == n : game!.board[selected] == n,
               child: SizedBox(
                 height: 55,
                 child: FilledButton.tonal(
-                  onPressed: !_canPlay || counts[n] >= 9
+                  onPressed: !_canPlay || (_hideCompleted && !noteMode && counts[n] >= 9)
                       ? null
-                      : () => _input(n),
+                      : () {
+                          if (_numberFirst) { setState(() => _armedNumber = _armedNumber == n ? null : n); }
+                          else { unawaited(_input(n)); }
+                        },
                   style: FilledButton.styleFrom(
                     enableFeedback: false,
-                    backgroundColor: game!.board[selected] == n
+                    backgroundColor: (_numberFirst ? _armedNumber == n : game!.board[selected] == n)
                         ? scheme.primaryContainer
                         : scheme.surfaceContainerHighest,
-                    foregroundColor: game!.board[selected] == n
+                    foregroundColor: (_numberFirst ? _armedNumber == n : game!.board[selected] == n)
                         ? scheme.onPrimaryContainer
                         : scheme.onSurface,
                     padding: const EdgeInsets.symmetric(
@@ -2386,14 +2466,14 @@ class _AppShellState extends State<AppShell>
       return;
     }
     if (_soundEnabled) {
-      unawaited(SystemSound.play(!noteMode && number != game!.solution[selected]
-        ? SystemSoundType.alert : SystemSoundType.click).catchError((Object _) {}));
+      unawaited(playGameSound(noteMode ? 'note' : number == game!.solution[selected] ? 'correct' : 'wrong'));
     }
     _snapshot(index: selected, value: number, note: noteMode);
     game!.recordAction({
       'type': noteMode ? 'note' : 'entry',
       'index': selected,
       'value': number,
+      'wrong': !noteMode && number != game!.solution[selected],
       'at': DateTime.now().toUtc().toIso8601String(),
     });
     if (noteMode) {
@@ -2726,7 +2806,11 @@ class _AppShellState extends State<AppShell>
     active.selected = selected;
     active.noteMode = noteMode;
     try {
+      final previousBest = personalBest(records, active.difficulty.name, active.origin);
+      final newBest = won && (previousBest == null || active.elapsedSeconds < previousBest);
       await store.finishGame(active, {
+        'personalBest': newBest,
+        'wrongEntries': [for (final action in active.actionHistory) if (action['wrong'] == true) action['index']],
         'won': won,
         'difficulty': active.difficulty.name,
         'seconds': active.elapsedSeconds,
@@ -2748,6 +2832,7 @@ class _AppShellState extends State<AppShell>
         ],
       });
       _pendingFinish = false;
+      if (_soundEnabled) unawaited(playGameSound(won ? 'win' : 'lose'));
       _slots.remove(LocalStore.slotFor(active));
       records = await store.loadRecords();
       unawaited(_publishSurface());
@@ -2788,11 +2873,14 @@ class _AppShellState extends State<AppShell>
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(
-              Icons.emoji_events,
-              size: 70,
-              color: Theme.of(context).colorScheme.primary,
-            ),
+            TweenAnimationBuilder<double>(key: ObjectKey(game!), tween: Tween(begin: .75, end: 1),
+              duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 500),
+              curve: Curves.easeOutBack, builder: (_, scale, child) => Transform.scale(scale: scale, child: child),
+              child: Icon(game!.mistakes == 0 && game!.hints == 0 ? Icons.workspace_premium : Icons.emoji_events,
+                size: 70, color: Theme.of(context).colorScheme.primary)),
+            if (records.isNotEmpty && records.first['personalBest'] == true && records.first['puzzle'] is List && listEqualsInt(records.first['puzzle'], game!.puzzle))
+              Text('surface_new_best'.tr, style: Theme.of(context).textTheme.titleLarge),
+            if (game!.origin == 'endless') Text('${'surface_endless'.tr}: ${endlessRun(records)}'),
             const SizedBox(height: 12),
             Text(
               'completed'.tr,
@@ -2832,7 +2920,7 @@ class _AppShellState extends State<AppShell>
             FilledButton.tonal(
               onPressed: _finishing || _pendingFinish
                   ? null
-                  : _returnToDifficulty,
+                  : game!.origin == 'endless' ? () => _challenge('endless') : _returnToDifficulty,
               child: Text('newGame'.tr),
             ),
             TextButton(
@@ -2932,6 +3020,7 @@ class _AppShellState extends State<AppShell>
               ('daily', 'daily'.tr),
               ('normal', 'surface_normal'.tr),
               ('quick', 'surface_quick_short'.tr),
+              ('endless', 'surface_endless'.tr), ('timed', 'surface_timed'.tr),
               ('import', 'importCode'.tr),
               ('replay', 'surface_replay_origin'.tr),
               ('practice', 'surface_practice'.tr),
@@ -2952,6 +3041,7 @@ class _AppShellState extends State<AppShell>
               onSelected: (_) => setState(() { _recordDays = period.$1; _historyLimit = 30; })),
         ]),
         Text('${'surface_total_time'.tr}: ${_time(items.fold<int>(0, (n, r) => n + (r['seconds'] as int)))}'),
+        ChallengeStats(records: items, now: _dailyToday),
         const SizedBox(height: 17),
         Row(
           children: [
@@ -3228,6 +3318,7 @@ class _AppShellState extends State<AppShell>
                 ),
               ],
             ),
+            TextButton.icon(onPressed: busy ? null : () => _shareCalendar(now), icon: const Icon(Icons.share_outlined), label: Text('share'.tr)),
             Text(
               'dailyCalendarHelp'.tr,
               textAlign: TextAlign.center,
@@ -3473,6 +3564,11 @@ class _AppShellState extends State<AppShell>
         title: Text('surface_sound'.tr), value: _soundEnabled,
         onChanged: (v) { setState(() => _soundEnabled = v); unawaited(_save()); },
       ),
+      SwitchListTile(title: Text('surface_number_first'.tr), value: _numberFirst, onChanged: (v) { setState(() { _numberFirst = v; _armedNumber = null; }); unawaited(_save()); }),
+      SwitchListTile(title: Text('surface_focus'.tr), value: _focusMode, onChanged: (v) { setState(() => _focusMode = v); unawaited(_save()); }),
+      SwitchListTile(title: Text('surface_hide_completed'.tr), value: _hideCompleted, onChanged: (v) { setState(() => _hideCompleted = v); unawaited(_save()); }),
+      ListTile(title: Text('surface_hand'.tr), subtitle: Wrap(spacing: 6, children: [for (final item in ['left','center','right']) ChoiceChip(label: Icon(item == 'left' ? Icons.align_horizontal_left : item == 'right' ? Icons.align_horizontal_right : Icons.align_horizontal_center), selected: _handLayout == item, onSelected: (_) { setState(() => _handLayout = item); unawaited(_save()); })])),
+      ListTile(title: Text('surface_grid_style'.tr), subtitle: Wrap(spacing: 6, children: [for (final item in [('classic','surface_font_default'),('soft','surface_grid_soft'),('strong','surface_grid_strong')]) ChoiceChip(label: Text(item.$2.tr), selected: _gridStyle == item.$1, onSelected: (_) { setState(() => _gridStyle = item.$1); unawaited(_save()); })])),
       ListTile(title: Text('surface_font'.tr), subtitle: Wrap(spacing: 6, children: [
         for (final font in [('default', 'surface_font_default'), ('mono', 'surface_font_mono'), ('serif', 'surface_font_serif')])
           ChoiceChip(label: Text(font.$2.tr), selected: _numberFont == font.$1,
