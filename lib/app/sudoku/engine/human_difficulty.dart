@@ -72,6 +72,7 @@ class HumanSolveReport {
               HintTechnique.hiddenPair => 16,
               HintTechnique.xWing => 30,
               HintTechnique.xyWing => 40,
+              HintTechnique.swordfish => 50,
             }),
   );
 }
