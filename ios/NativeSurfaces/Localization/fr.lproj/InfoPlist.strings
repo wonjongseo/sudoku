@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "Sudoku quotidien";
 "NSCameraUsageDescription" = "Scanner les codes QR de sudoku. Les images de la caméra ne sont pas conservées.";
+"NSLocalNetworkUsageDescription" = "Connectez deux appareils au même Wi-Fi de confiance et partagez le code. Aucun serveur ni compte requis.";
