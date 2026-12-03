@@ -17,7 +17,7 @@ void main() {
       'pt_BR',
     });
     final english = translations['en']!;
-    expect(english.keys.where((key) => key.startsWith('surface_')).length, 118);
+    expect(english.keys.where((key) => key.startsWith('surface_')).length, 127);
     for (final entry in translations.entries) {
       expect(entry.value.keys.toSet(), english.keys.toSet());
       expect(entry.value.values.every((value) => value.trim().isNotEmpty), true);
