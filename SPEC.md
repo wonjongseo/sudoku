@@ -1,8 +1,8 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.4
-- 최종 갱신: 2026-12-02 (JST)
+- 문서 버전: 1.6
+- 최종 갱신: 2026-12-03 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
 - 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
 - 프로젝트: [wonjongseo/sudoku](https://github.com/wonjongseo/sudoku)
@@ -592,6 +592,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 
 | 1.3 | 2026-12-01 | 데일리 로컬 알림, 9×9 빠른 게임, 목표/업적, 기록 필터 및 결과 이미지 공유 추가; §22 참조 |
 | 1.4 | 2026-12-02 | 9개 언어 신규 UI·네이티브 번역, 시스템/지역 locale 해석, Android 최소 OS·Wear 서명·채널 정리; §23 참조 |
+| 1.6 | 2026-12-03 | 설정의 버그 신고/문의, 메일 작성 및 복사 대체 경로, 9개 언어 추가; §24 참조 |
 
 ## 21. 네이티브 성장 기능 1차 통합 (2026-12-01)
 
@@ -693,3 +694,11 @@ flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
 # macOS (iOS)
 flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 ```
+
+## 24. 버그 신고 및 문의 (2026-12-03, 코드 반영)
+
+- 설정에 버그 신고 및 문의하기를 별도 메뉴로 제공. 수신자는 `visionwill3322@gmail.com`으로 고정하고 앱 이름 및 문의 유형을 제목에 표시한다.
+- 버그 신고 양식: 문제 내용, 재현 순서, 선택 입력용 앱 버전/OS. 일반 문의 양식: 문의 내용. 자동 로그·기기 식별자·게임 데이터 수집, 첨부, 자동 전송 없음. 사용자가 메일 앱에서 직접 작성·검토·전송한다.
+- 메일 앱 실행 전 수신자/제목/본문을 확인할 수 있으며 클립보드 복사 또는 직접 텍스트 선택으로 대체 가능하다. 실행 실패 시 안내를 표시한다. 발송 여부는 앱에서 추적하지 않는다.
+- iOS UIApplication.open(mailto), Android ACTION_SENDTO(mailto), 기존 MethodChannel 재사용. 신규 SDK/권한/서버 없음. 워치·위젯의 문의 UI는 이번 범위 밖이다. 기존 9개 언어에 Flutter 문구 11개 추가(카탈로그 총 92개, Flutter surface 58개).
+- 수락 조건: 각 언어로 메뉴/양식/오류 문구 확인, 메일 앱 설치/미설치·취소·복사 테스트, 수신자/제목/본문 인코딩과 사용자 발송 선택 확인, iOS/Android 빌드 및 기존 설정 회귀 테스트. 코드 및 생성 번역 정적 비교만 수행, Flutter/실기기 검증 미실행.
