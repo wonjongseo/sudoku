@@ -5,11 +5,15 @@ import 'package:flutter_test/flutter_test.dart';
 
 void main() {
   test('small boards are unique and their givens match solution', () {
-    for (final size in [4, 6]) {
+    for (final size in [4, 6, 9]) {
       for (var seed = 0; seed < 20; seed++) {
         final game = MiniSudoku.generate(size, seed);
         expect(MiniSudoku.countSolutions(game.puzzle, size), 1);
         expect(MiniSudoku.countSolutions(game.solution, size), 1);
+        if (size == 9) {
+          expect([for (var i = 0; i < 9; i++) game.solution[i * 10]].toSet().length, 9);
+          expect([for (var i = 0; i < 9; i++) game.solution[8 + i * 8]].toSet().length, 9);
+        }
         for (var i = 0; i < game.puzzle.length; i++) {
           expect(game.puzzle[i] == 0 || game.puzzle[i] == game.solution[i], isTrue);
         }
