@@ -6,6 +6,8 @@ import WatchConnectivity
 import UserNotifications
 import AVFoundation
 import ActivityKit
+import CryptoKit
+import StoreKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -52,6 +54,39 @@ import ActivityKit
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
           }
+        case "raceCrypt":
+          guard let args = call.arguments as? [String: Any],
+                let key = (args["key"] as? FlutterStandardTypedData)?.data, key.count == 32,
+                let nonce = (args["nonce"] as? FlutterStandardTypedData)?.data, nonce.count == 12,
+                let data = (args["data"] as? FlutterStandardTypedData)?.data, data.count <= 2064,
+                let seal = args["seal"] as? Bool else {
+            result(FlutterError(code: "crypto", message: "Invalid frame", details: nil)); return
+          }
+          do {
+            let symmetric = SymmetricKey(data: key)
+            let iv = try AES.GCM.Nonce(data: nonce)
+            if seal {
+              let box = try AES.GCM.seal(data, using: symmetric, nonce: iv)
+              result(FlutterStandardTypedData(bytes: box.ciphertext + box.tag))
+            } else {
+              guard data.count >= 16 else {
+                result(FlutterError(code: "crypto", message: "Invalid frame", details: nil)); return
+              }
+              let box = try AES.GCM.SealedBox(nonce: iv, ciphertext: data.dropLast(16), tag: data.suffix(16))
+              result(FlutterStandardTypedData(bytes: try AES.GCM.open(box, using: symmetric)))
+            }
+          } catch {
+            result(FlutterError(code: "crypto", message: "Frame authentication failed", details: nil))
+          }
+        case "bannerEntitlement":
+          if #available(iOS 15.0, *) {
+            Task { @MainActor in
+              let latest = await StoreKit.Transaction.latest(for: "com.dailygrid.sudoku.remove_ads")
+              if case .verified(let transaction)? = latest {
+                result(transaction.revocationDate == nil && !transaction.isUpgraded)
+              } else { result(nil) }
+            }
+          } else { result(nil) }
         case "gameSound":
           guard let event = call.arguments as? String else { result(false); return }
           result(self.gameAudio.play(event))
