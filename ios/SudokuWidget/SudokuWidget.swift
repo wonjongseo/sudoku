@@ -144,7 +144,6 @@ struct PuzzleWidgetView: View {
     }
 }
 
-@main
 struct SudokuWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "DailySudokuWidget", provider: PuzzleProvider()) { entry in
@@ -153,5 +152,28 @@ struct SudokuWidget: Widget {
         .configurationDisplayName("Daily Sudoku")
         .description("Daily challenge, streak and mini puzzle.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+@available(iOSApplicationExtension 18.0, *)
+struct DailyControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "DailySudokuControl") {
+            ControlWidgetButton(action: DailyPuzzleIntent()) {
+                Label("Daily puzzle", systemImage: "calendar")
+            }
+        }
+        .displayName("Daily puzzle")
+        .description("Daily challenge, streak and mini puzzle.")
+    }
+}
+
+@main
+struct SudokuWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        SudokuWidget()
+        if #available(iOSApplicationExtension 18.0, *) {
+            DailyControl()
+        }
     }
 }
