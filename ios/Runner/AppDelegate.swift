@@ -151,16 +151,6 @@ private final class BackupPicker: NSObject, UIDocumentPickerDelegate {
 }
 
 @available(iOS 16.0, *)
-struct DailyPuzzleIntent: AppIntent {
-    static var title: LocalizedStringResource = "Today's Sudoku"
-    static var openAppWhenRun = true
-    func perform() async throws -> some IntentResult {
-        try SurfaceStore.enqueue(["route": "daily"])
-        return .result()
-    }
-}
-
-@available(iOS 16.0, *)
 struct ResumePuzzleIntent: AppIntent {
     static var title: LocalizedStringResource = "Resume Sudoku"
     static var openAppWhenRun = true
