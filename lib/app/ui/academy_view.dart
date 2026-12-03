@@ -5,7 +5,8 @@ import '../features/native_surfaces.dart';
 import '../sudoku/engine/sudoku_engine.dart';
 
 class AcademyView extends StatefulWidget {
-  const AcademyView({super.key});
+  const AcademyView({super.key, this.initialDifficulty = Difficulty.easy});
+  final Difficulty initialDifficulty;
 
   @override
   State<AcademyView> createState() => _AcademyViewState();
@@ -17,10 +18,13 @@ class _AcademyViewState extends State<AcademyView> {
   late List<List<int>> excluded;
   SudokuHint? step;
   int count = 0;
+  HintTechnique? target;
+  bool notFound = false;
 
   @override
   void initState() {
     super.initState();
+    difficulty = widget.initialDifficulty;
     _reset();
   }
 
@@ -32,6 +36,42 @@ class _AcademyViewState extends State<AcademyView> {
     excluded = List.generate(81, (_) => <int>[]);
     count = 0;
     step = SudokuEngine.findHint(board, excluded: excluded);
+  }
+
+  void _findExample() {
+    final wanted = target;
+    if (wanted == null) return;
+    for (final level in Difficulty.values) {
+      for (var seed = 0; seed < 20; seed++) {
+        final candidate = SudokuDifficultyGenerator.generate(
+          seed: seed, difficulty: level, freshAttempts: 0,
+        );
+        final removed = List.generate(81, (_) => <int>[]);
+        for (var i = 0; i < 810; i++) {
+          final hint = SudokuEngine.findHint(candidate, excluded: removed);
+          if (hint == null) break;
+          if (hint.technique == wanted) {
+            setState(() {
+              difficulty = level;
+              board = candidate;
+              excluded = removed;
+              count = i;
+              step = hint;
+              notFound = false;
+            });
+            return;
+          }
+          if (hint.isPlacement) {
+            candidate[hint.cells.single] = hint.value;
+          } else {
+            for (final e in hint.eliminations.entries) {
+              removed[e.key].addAll(e.value);
+            }
+          }
+        }
+      }
+    }
+    setState(() => notFound = true);
   }
 
   void _advance() {
@@ -66,6 +106,16 @@ class _AcademyViewState extends State<AcademyView> {
           padding: const EdgeInsets.all(16),
           children: [
             Text('surface_academy_intro'.tr),
+            Text('${'surface_recommend'.tr}: ${widget.initialDifficulty.translationKey.tr}'),
+            DropdownButtonFormField<HintTechnique>(
+              decoration: InputDecoration(labelText: 'surface_technique'.tr),
+              items: [for (final technique in HintTechnique.values)
+                DropdownMenuItem(value: technique, child: Text(technique.name))],
+              onChanged: (v) => setState(() { target = v; notFound = false; }),
+            ),
+            TextButton(onPressed: target == null ? null : _findExample,
+              child: Text('surface_find_example'.tr)),
+            if (notFound) Text('surface_no_example'.tr),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               for (final d in Difficulty.values)
