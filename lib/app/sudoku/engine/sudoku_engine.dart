@@ -12,6 +12,7 @@ enum HintTechnique {
   hiddenPair,
   xWing,
   xyWing,
+  swordfish,
 }
 
 class SudokuHint {
@@ -128,6 +129,52 @@ class SudokuEngine {
   static SudokuHint? findHint(List<int> board, {List<List<int>>? excluded}) {
     if (!isValidPartial(board)) return null;
     return _findStep(board, candidateGrid(board, excluded), advanced: true);
+  }
+
+  /// Extended hints do not change the legacy rating/generation trace.
+  static SudokuHint? findExtendedHint(List<int> board, {List<List<int>>? excluded}) {
+    if (!isValidPartial(board)) return null;
+    final options = candidateGrid(board, excluded);
+    return _findStep(board, options, advanced: true) ?? findSwordfish(options);
+  }
+
+  /// Swordfish: three base rows/columns restrict a digit to three cover lines.
+  /// Only remove candidates outside those base lines. The candidate grid must
+  /// contain sound eliminations; this method never consults the answer.
+  static SudokuHint? findSwordfish(List<Set<int>> options) {
+    if (options.length != 81) return null;
+    for (final transpose in [false, true]) {
+      int cell(int row, int col) => transpose ? col * 9 + row : row * 9 + col;
+      for (var digit = 1; digit <= 9; digit++) {
+        final lines = List.generate(9, (r) => <int>{
+          for (var c = 0; c < 9; c++) if (options[cell(r, c)].contains(digit)) c,
+        });
+        for (var a = 0; a < 7; a++) {
+          if (lines[a].length < 2 || lines[a].length > 3) continue;
+          for (var b = a + 1; b < 8; b++) {
+            if (lines[b].length < 2 || lines[b].length > 3) continue;
+            for (var c = b + 1; c < 9; c++) {
+              if (lines[c].length < 2 || lines[c].length > 3) continue;
+              final base = {a, b, c};
+              final cover = {...lines[a], ...lines[b], ...lines[c]};
+              if (cover.length != 3) continue;
+              final changes = <int, Set<int>>{
+                for (var row = 0; row < 9; row++)
+                  if (!base.contains(row))
+                    for (final col in cover)
+                      if (options[cell(row, col)].contains(digit)) cell(row, col): {digit},
+              };
+              if (changes.isNotEmpty) {
+                return SudokuHint(technique: HintTechnique.swordfish,
+                  cells: [for (final row in base) for (final col in lines[row]) cell(row, col)],
+                  value: digit, explanationKey: 'surface_swordfish', eliminations: changes);
+              }
+            }
+          }
+        }
+      }
+    }
+    return null;
   }
 
   /// Finds a placement on exactly the requested empty cell. A null result
@@ -358,6 +405,7 @@ class SudokuEngine {
         HintTechnique.hiddenPair => 16,
         HintTechnique.xWing => 30,
         HintTechnique.xyWing => 40,
+        HintTechnique.swordfish => 50,
       };
       applyStep(board, options, hint);
     }
