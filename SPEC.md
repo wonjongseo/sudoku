@@ -1,8 +1,8 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.9
-- 최종 갱신: 2026-12-03 (JST)
+- 문서 버전: 1.10
+- 최종 갱신: 2026-12-04 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
 - 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
 - 프로젝트: [wonjongseo/sudoku](https://github.com/wonjongseo/sudoku)
@@ -627,7 +627,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 
 ### 21.2 플랫폼 설정 및 직접 검증
 
-**iOS:** Xcode에서 Runner.xcworkspace를 연다. Team의 Apple Developer 포털에서 App Group `group.com.dailygrid.dailySudoku` 등록 및 Runner, SudokuWidget, SudokuShare ID에 App Groups 연결과 자동 서명/프로비저닝 활성화가 필요하다. Bundle IDs: `com.dailygrid.dailySudoku`, `com.dailygrid.dailySudoku.SudokuWidget`, `com.dailygrid.dailySudoku.SudokuShare`, 선택 타깃 `com.dailygrid.dailySudoku.watchkitapp`. Runner에 Widget/Share extension 내장, 새 확장 deployment target 각각 16.0/14.0. Runner 기존 최소 OS는 유지. Watch scheme 별도 선택 후 페어링 실기기에서 빌드·설치·전달 검증 및 정식 embed/Archive 설정과 아이콘 구성 필요.
+**iOS:** Xcode에서 Runner.xcworkspace를 연다. Team의 Apple Developer 포털에서 App Group `group.com.wonjongseo.sudoku` 등록 및 Runner, SudokuWidget, SudokuShare ID에 App Groups 연결과 자동 서명/프로비저닝 활성화가 필요하다. Bundle IDs: `com.wonjongseo.sudoku`, `com.wonjongseo.sudoku.SudokuWidget`, `com.wonjongseo.sudoku.SudokuShare`, 선택 타깃 `com.wonjongseo.sudoku.watchkitapp`. Runner에 Widget/Share extension 내장, 새 확장 deployment target 각각 16.0/14.0. Runner 기존 최소 OS는 유지. Watch scheme 별도 선택 후 페어링 실기기에서 빌드·설치·전달 검증 및 정식 embed/Archive 설정과 아이콘 구성 필요.
 
 **Android:** :app의 기존 Android app ID/서명 구성 유지. :wear 별도 앱 모듈, 동일 패키지 `com.dailygrid.daily_sudoku`, 동일 인증서, versionCode 100003 (폰과 분리; 배포 전 Play 버전 정책 검증), 최소 API 26, compile SDK 36. Wear 독립 빌드/설치 후 paired Android와 Data Layer 테스트. Google Play Services 미지원 시 워치 로컬 완료는 유지.
 
@@ -785,7 +785,7 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 | 사진 OCR | 코드 반영. iOS Vision/CoreImage 사각형·원근 보정, Android 연결 성분/투시 행렬, 저품질 후보 90도 회전 재시도, 충돌·인식 개수 기반 후보 비교, 사용자의 81칸 확인 유지. 사진 표본별 인식률 및 손글씨 성능 미검증. |
 | Wi-Fi 대전 | 코드 반영. Bonjour/NSD 주변 방 발견, IP/포트만 광고, 256비트 비공개 방 키를 별도 전달, 양방향 분리 카운터 nonce와 AES-GCM 인증 암호화, 제한된 메시지 및 큐 크기. 양쪽 동일 버전 필요, 이전 6자리 코드와 호환하지 않음. 실제 네트워크/권한/악성 메시지 검증 미완료. Bluetooth 직접 연결은 미구현. |
 | 광고 제거 권한 | 코드 반영. Android 현재 구매 조회, iOS 15+ StoreKit2 검증된 거래 및 철회 확인, 시작/복귀/복원 시 권한 갱신, 불확실한 조회는 캐시 유지. iOS 구버전은 기존 구매 콜백 경로. 자체 검증 서버·실시간 서버 환불 알림 없음. 실제 구매/환불/오프라인 시험 필요. |
-| iCloud | 부분 구현. 사용자 명시적 요청으로 기기별 백업 병합 후 자기 백업을 iCloud Drive에 저장. 로컬 충돌 유지, 기존 백업 범위만 대상, 연속 자동 동기화 아님. 선택용 `Runner.iCloud.entitlements` 제공. Apple Developer에서 `iCloud.com.dailygrid.dailySudoku` 컨테이너 등록 후 해당 entitlement를 선택해야 활성화됨. 기본 서명은 변경하지 않음. |
+| iCloud | 부분 구현. 사용자 명시적 요청으로 기기별 백업 병합 후 자기 백업을 iCloud Drive에 저장. 로컬 충돌 유지, 기존 백업 범위만 대상, 연속 자동 동기화 아님. 선택용 `Runner.iCloud.entitlements` 제공. Apple Developer에서 `iCloud.com.wonjongseo.sudoku` 컨테이너 등록 후 해당 entitlement를 선택해야 활성화됨. 기본 서명은 변경하지 않음. |
 | 대화면 및 접근성 | 부분 구현. 화면 폭/보드 크기 확대, 폴더블 display feature 안전 영역, 전문 모드 키보드 및 Semantics. iPad/Chromebook/폴더블 실기기 레이아웃 및 VoiceOver/TalkBack 검증, 전용 macOS 타깃 미완료. |
 | Apple Watch | 기존 내장 타깃/Complication 유지. 기존 iOS 1024 아이콘과 같은 이미지의 watchOS 자산 및 빌드 참조 추가. watchOS 빌드/서명 검증 필요. |
 | App Clip / iMessage / Game Center / Play Games | 미구현. 승인된 요구사항이며 제외하지 않음. 네이티브 타깃 및 실행 기능, 스토어 외부 설정 모두 필요. |
@@ -793,3 +793,12 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 
 - 신규 Flutter 번역 46키 × 9개 언어, 카탈로그 총 207키(Flutter surface 173키). 기존 광고 ID, 일반 게임 규칙과 자체 서버 비용 0엔 원칙 유지. iCloud 저장 공간 및 플랫폼 계정 비용은 사용자의 기존 서비스 조건에 따름.
 - 신규 항목의 수락 조건: 네 변형의 유일해 및 제약 검증, 손상 데이터 복구, 실패 기록 재도전, 시즌 날짜 경계, 기존 SQLite 기록 보존, 9개 언어/UI, 권한 거부와 오프라인 회귀, 실제 구매 취소/환불, 장시간 대전, 앱 및 확장 타깃 빌드. 코드 추가만으로 출시 완료 처리하지 않는다.
+
+
+## 28. 컴파일 오류 및 iOS 식별자 정정 (2026-12-04)
+
+- iOS Runner의 정식 Bundle ID는 `com.wonjongseo.sudoku`이다. Debug/Profile/Release 및 테스트, Widget, Share, Watch, Complication의 식별자를 동일 접두사로 정정한다. Watch의 `WKCompanionAppBundleIdentifier`도 일치시킨다.
+- App Group `group.com.wonjongseo.sudoku`, 선택형 iCloud 컨테이너 `iCloud.com.wonjongseo.sudoku`로 통일한다. Apple Developer에 새 식별자와 capability 등록/프로비저닝이 필요하다. 기존 다른 Bundle ID의 앱 샌드박스 및 App Group 데이터는 자동 이전되지 않는다.
+- Android applicationId/namespace와 기존 AdMob ID 및 IAP 상품 ID는 사용자 별도 지시 없이 변경하지 않는다.
+- GitHub Actions 실행 47138790745에서 확인된 `local_store.dart:419`의 파손된 SDK1 정규식 및 삽입된 중복 코드 제거. 백업 유효성 검증 및 기존 데이터 병합 정책 유지.
+- SDK/서명 환경이 없는 현재 작업 환경에서는 전체 Flutter/Xcode 빌드 성공을 보장하지 않는다. CI 및 로컬 빌드 확인을 출시 조건으로 유지한다.

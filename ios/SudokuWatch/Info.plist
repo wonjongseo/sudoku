@@ -23,6 +23,6 @@
 	<key>WKApplication</key>
 	<true/>
 	<key>WKCompanionAppBundleIdentifier</key>
-	<string>com.dailygrid.dailySudoku</string>
+	<string>com.wonjongseo.sudoku</string>
 </dict>
 </plist>
