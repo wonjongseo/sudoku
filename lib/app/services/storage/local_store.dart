@@ -330,7 +330,13 @@ class LocalStore {
     final data = await db.transaction((txn) async {
       final slots = await txn.query('kv',
           where: 'key LIKE ? OR key LIKE ?', whereArgs: ['slot:%', 'micro:%']);
-      final history = await txn.query('records');
+      final history = <Map<String, Object?>>[];
+      for (final row in await txn.query('records')) {
+        try {
+          final record = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+          if (_validRecord(record)) history.add({...row, 'payload': jsonEncode(_safeReplay(record))});
+        } catch (_) { /* Keep corrupt local data untouched, omit from portable backup. */ }
+      }
       final settings = await txn.query('kv', where: 'key = ?', whereArgs: ['settings']);
       final prefs = settings.isEmpty ? <String, dynamic>{} :
           jsonDecode(settings.first['value'] as String) as Map<String, dynamic>;
