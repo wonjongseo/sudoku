@@ -21,7 +21,8 @@ Future<void> playGameSound(String event) async {
 }
 
 class PuzzleCreatorView extends StatefulWidget {
-  const PuzzleCreatorView({super.key});
+  const PuzzleCreatorView({super.key, this.initialBoard});
+  final List<int>? initialBoard;
   @override
   State<PuzzleCreatorView> createState() => _PuzzleCreatorViewState();
 }
@@ -31,6 +32,12 @@ class _PuzzleCreatorViewState extends State<PuzzleCreatorView> {
   bool busy = false;
   Difficulty difficulty = Difficulty.medium;
   String? code;
+  @override
+  void initState() {
+    super.initState();
+    final initial = widget.initialBoard;
+    if (initial != null && initial.length == 81) board.setAll(0, initial);
+  }
   Future<void> validate() async {
     setState(() => busy = true);
     try {
