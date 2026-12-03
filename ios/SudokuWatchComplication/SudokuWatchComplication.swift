@@ -13,7 +13,7 @@ struct WatchProvider: TimelineProvider {
         fmt.timeZone = TimeZone(secondsFromGMT: 0)
         fmt.dateFormat = "yyyy-MM-dd"
         let now = Date()
-        let solved = UserDefaults(suiteName: "group.com.dailygrid.dailySudoku")?
+        let solved = UserDefaults(suiteName: "group.com.wonjongseo.sudoku")?
             .bool(forKey: "watch-solved-" + fmt.string(from: now)) == true
         return WatchEntry(date: now, solved: solved)
     }

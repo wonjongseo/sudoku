@@ -4,7 +4,7 @@ import AppIntents
 #endif
 
 enum SurfaceStore {
-    static let group = "group.com.dailygrid.dailySudoku"
+    static let group = "group.com.wonjongseo.sudoku"
     static let routes: Set<String> = ["home", "daily", "resumeNormal", "records", "academy", "micro", "import"]
     static var directory: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: group)

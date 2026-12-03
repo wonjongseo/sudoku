@@ -409,7 +409,7 @@ private enum CloudBackup {
     static let limit = 16 * 1024 * 1024
     static let folderName = "SudokuSync"
     static func folder() throws -> URL {
-        guard let root = FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.dailygrid.dailySudoku") else {
+        guard let root = FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.wonjongseo.sudoku") else {
             throw NSError(domain: "SudokuCloud", code: 1)
         }
         let folder = root.appendingPathComponent("Documents", isDirectory: true).appendingPathComponent(folderName, isDirectory: true)

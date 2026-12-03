@@ -137,3 +137,10 @@
 - [ ] 전문 모드 난이도 분류, 기록/백업 통합, 상세 풀이 능력 평가 검증
 
 이번 브랜치에서는 실행 환경의 SDK 부재로 신규 테스트를 실행하지 못했다. 체크 항목은 소스 반영 여부에 한정한다. 미구현 항목은 승인된 범위에서 삭제하지 않는다.
+
+
+## 2026-12-04 — 컴파일/Bundle ID 정정 (§28)
+
+- [x] `local_store.dart`의 백업 즐겨찾기 검증 정규식 파싱 오류 및 중복 코드 제거 (CI 로그 확인).
+- [x] iOS 본체/확장/Watch Bundle ID와 App Group/iCloud 참조를 `com.wonjongseo.sudoku` 기준으로 정정. Android applicationId 및 기존 광고·상품 ID 유지.
+- [ ] 전체 Dart 포맷/분석/테스트 및 iOS·Android·Watch·Wear 빌드, Apple Developer capability/서명 재확인.

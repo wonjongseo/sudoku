@@ -35,7 +35,7 @@ final class WatchQuiz: NSObject, ObservableObject, WCSessionDelegate {
         answer = board[hole]
         board[hole] = 0
         solved = defaults.bool(forKey: "solved-" + day)
-        UserDefaults(suiteName: "group.com.dailygrid.dailySudoku")?.set(solved, forKey: "watch-solved-" + day)
+        UserDefaults(suiteName: "group.com.wonjongseo.sudoku")?.set(solved, forKey: "watch-solved-" + day)
         wrong = false
     }
 
@@ -46,7 +46,7 @@ final class WatchQuiz: NSObject, ObservableObject, WCSessionDelegate {
         wrong = false
         solved = true
         defaults.set(true, forKey: "solved-" + day)
-        UserDefaults(suiteName: "group.com.dailygrid.dailySudoku")?.set(true, forKey: "watch-solved-" + day)
+        UserDefaults(suiteName: "group.com.wonjongseo.sudoku")?.set(true, forKey: "watch-solved-" + day)
         WidgetCenter.shared.reloadAllTimelines()
         var pending = defaults.dictionary(forKey: "unsent") as? [String: Int] ?? [:]
         pending[day] = answer

@@ -416,26 +416,7 @@ class LocalStore {
     }
     final favorites = <String>{};
     for (final value in data['favorites'] as List) {
-      if (value is! String || !RegExp(r'^SDK1:(easy|medium|hard|expert):[0-9]{81}
-    await _writes;
-    final rows = await (await _db).query('records', orderBy: 'date DESC');
-    final records = <Map<String, dynamic>>[];
-    for (final row in rows) {
-      try {
-        final record =
-            jsonDecode(row['payload'] as String) as Map<String, dynamic>;
-        if (_validRecord(record)) records.add(_safeReplay(record));
-      } catch (_) {}
-    }
-    records.sort(
-      (a, b) => DateTime.parse(
-        b['date'] as String,
-      ).compareTo(DateTime.parse(a['date'] as String)),
-    );
-    return records;
-  }
-}
-).hasMatch(value)) {
+      if (value is! String || !RegExp(r'^SDK1:(easy|medium|hard|expert):[0-9]{81}$').hasMatch(value)) {
         throw const FormatException('Invalid favorite');
       }
       final puzzle = value.split(':').last.split('').map(int.parse).toList();
