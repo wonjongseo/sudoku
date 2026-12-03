@@ -123,6 +123,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_help':
         'Mistaken entries by cell. Only newly recorded games contain cell-level data.',
     'surface_season': 'Winter / New Year season',
+    'surface_remove_ads': 'Remove banner ads permanently',
+    'surface_ads_removed': 'Banner ads removed',
+    'surface_remove_ads_help':
+        'One-time purchase removes banner ads. Optional rewarded hints remain available.',
+    'surface_restore_purchase': 'Restore purchase',
+    'surface_reveal_step': 'Show exact move',
+    'surface_week_challenge': 'Weekly challenge',
+    'surface_month_challenge': 'Monthly challenge',
+    'surface_season_goal': 'Season goal · 10 flawless daily puzzles',
+    'surface_goal_done': 'Goal reached!',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -235,6 +245,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_analysis': '오답 분석',
     'surface_mistake_help': '셀별 오답 입력 횟수입니다. 신규 기록만 셀별 데이터를 포함합니다.',
     'surface_season': '겨울·새해 시즌',
+    'surface_remove_ads': '배너 광고 영구 제거',
+    'surface_ads_removed': '배너 광고 제거 완료',
+    'surface_remove_ads_help': '한 번 구매하면 배너 광고가 제거됩니다. 선택형 보상 광고 힌트는 유지됩니다.',
+    'surface_restore_purchase': '구매 복원',
+    'surface_reveal_step': '구체적인 풀이 보기',
+    'surface_week_challenge': '주간 챌린지',
+    'surface_month_challenge': '월간 챌린지',
+    'surface_season_goal': '시즌 목표 · 무오답 데일리 10일',
+    'surface_goal_done': '목표 달성!',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -347,6 +366,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_analysis': 'ミス分析',
     'surface_mistake_help': 'マス別のミス回数です。新規記録のみ対象です。',
     'surface_season': '冬・新年シーズン',
+    'surface_remove_ads': 'バナー広告を永久に削除',
+    'surface_ads_removed': 'バナー広告削除済み',
+    'surface_remove_ads_help': '買い切りでバナー広告を削除します。任意の報酬広告ヒントは利用できます。',
+    'surface_restore_purchase': '購入を復元',
+    'surface_reveal_step': '具体的な手順を見る',
+    'surface_week_challenge': '週間チャレンジ',
+    'surface_month_challenge': '月間チャレンジ',
+    'surface_season_goal': '季節目標・ミスなしデイリー10日',
+    'surface_goal_done': '目標達成！',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -458,6 +486,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_analysis': '错误分析',
     'surface_mistake_help': '按格统计错误次数，仅包含新记录。',
     'surface_season': '冬季与新年',
+    'surface_remove_ads': '永久移除横幅广告',
+    'surface_ads_removed': '横幅广告已移除',
+    'surface_remove_ads_help': '一次购买移除横幅广告，可选奖励广告提示仍可使用。',
+    'surface_restore_purchase': '恢复购买',
+    'surface_reveal_step': '显示具体步骤',
+    'surface_week_challenge': '每周挑战',
+    'surface_month_challenge': '每月挑战',
+    'surface_season_goal': '季节目标 · 10天无错每日谜题',
+    'surface_goal_done': '目标达成！',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -569,6 +606,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_analysis': '錯誤分析',
     'surface_mistake_help': '按格統計錯誤次數，僅包含新記錄。',
     'surface_season': '冬季與新年',
+    'surface_remove_ads': '永久移除橫幅廣告',
+    'surface_ads_removed': '橫幅廣告已移除',
+    'surface_remove_ads_help': '一次購買移除橫幅廣告，可選獎勵廣告提示仍可使用。',
+    'surface_restore_purchase': '還原購買',
+    'surface_reveal_step': '顯示具體步驟',
+    'surface_week_challenge': '每週挑戰',
+    'surface_month_challenge': '每月挑戰',
+    'surface_season_goal': '季節目標 · 10天無錯每日謎題',
+    'surface_goal_done': '目標達成！',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -697,6 +743,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_help':
         'Errores por casilla. Solo las partidas nuevas incluyen estos datos.',
     'surface_season': 'Temporada de invierno y Año Nuevo',
+    'surface_remove_ads': 'Eliminar banners para siempre',
+    'surface_ads_removed': 'Banners eliminados',
+    'surface_remove_ads_help':
+        'Una compra elimina los banners. Las pistas con anuncios opcionales siguen disponibles.',
+    'surface_restore_purchase': 'Restaurar compra',
+    'surface_reveal_step': 'Ver jugada exacta',
+    'surface_week_challenge': 'Reto semanal',
+    'surface_month_challenge': 'Reto mensual',
+    'surface_season_goal': 'Meta de temporada · 10 diarios sin errores',
+    'surface_goal_done': '¡Meta alcanzada!',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -827,6 +883,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_help':
         'Erreurs par case. Seules les nouvelles parties contiennent ces données.',
     'surface_season': 'Saison d’hiver et du Nouvel An',
+    'surface_remove_ads': 'Supprimer les bannières définitivement',
+    'surface_ads_removed': 'Bannières supprimées',
+    'surface_remove_ads_help':
+        'Un achat supprime les bannières. Les indices avec publicité facultative restent disponibles.',
+    'surface_restore_purchase': 'Restaurer l’achat',
+    'surface_reveal_step': 'Voir le coup exact',
+    'surface_week_challenge': 'Défi hebdomadaire',
+    'surface_month_challenge': 'Défi mensuel',
+    'surface_season_goal':
+        'Objectif saisonnier · 10 défis quotidiens sans erreur',
+    'surface_goal_done': 'Objectif atteint !',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -955,6 +1022,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_help':
         'Fehler pro Feld. Nur neue Spiele enthalten diese Daten.',
     'surface_season': 'Winter- und Neujahrssaison',
+    'surface_remove_ads': 'Banner dauerhaft entfernen',
+    'surface_ads_removed': 'Banner entfernt',
+    'surface_remove_ads_help':
+        'Ein Kauf entfernt Banner. Freiwillige Werbehinweise bleiben verfügbar.',
+    'surface_restore_purchase': 'Kauf wiederherstellen',
+    'surface_reveal_step': 'Genauen Zug zeigen',
+    'surface_week_challenge': 'Wochenherausforderung',
+    'surface_month_challenge': 'Monatsherausforderung',
+    'surface_season_goal': 'Saisonziel · 10 fehlerfreie Tagesrätsel',
+    'surface_goal_done': 'Ziel erreicht!',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -1083,6 +1160,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_mistake_help':
         'Erros por célula. Somente novas partidas incluem esses dados.',
     'surface_season': 'Temporada de inverno e Ano Novo',
+    'surface_remove_ads': 'Remover banners permanentemente',
+    'surface_ads_removed': 'Banners removidos',
+    'surface_remove_ads_help':
+        'Uma compra remove os banners. Dicas com anúncios opcionais continuam disponíveis.',
+    'surface_restore_purchase': 'Restaurar compra',
+    'surface_reveal_step': 'Mostrar jogada exata',
+    'surface_week_challenge': 'Desafio semanal',
+    'surface_month_challenge': 'Desafio mensal',
+    'surface_season_goal': 'Meta sazonal · 10 desafios diários sem erros',
+    'surface_goal_done': 'Meta alcançada!',
   },
 };
 // dart format on
