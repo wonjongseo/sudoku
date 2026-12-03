@@ -27,6 +27,7 @@ import 'practice_extras.dart';
 import '../features/retention_tools.dart';
 import '../features/challenge_tools.dart';
 import 'challenge_extras.dart';
+import 'local_race_view.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
@@ -605,6 +606,13 @@ class _AppShellState extends State<AppShell>
     } else {
       await _newGame(recommendedDifficulty(records), challengeOrigin: mode);
     }
+  }
+
+  Future<void> _localRace() async {
+    if (_busy || kIsWeb) return;
+    _modal = true;
+    try { await Navigator.push<void>(context, MaterialPageRoute(builder: (_) => const LocalRaceView())); }
+    finally { _modal = false; }
   }
 
   Future<void> _creator() async {
@@ -1572,6 +1580,8 @@ class _AppShellState extends State<AppShell>
               unawaited(_challenge(option));
             } else if (option == 'smart') {
               unawaited(_confirmNew(recommendedDifficulty(records)));
+            } else if (option == 'race') {
+              unawaited(_localRace());
             } else if (option == 'creator') {
               unawaited(_creator());
             } else if (option == 'guide') {
@@ -1590,6 +1600,7 @@ class _AppShellState extends State<AppShell>
             PopupMenuItem(value: 'timed', child: Text('surface_timed'.tr)),
             PopupMenuItem(value: 'smart', child: Text('surface_smart'.tr)),
             PopupMenuItem(value: 'creator', child: Text('surface_creator'.tr)),
+            if (!kIsWeb) PopupMenuItem(value: 'race', child: Text('surface_local_race'.tr)),
           ],
         ),
       ],
