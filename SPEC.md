@@ -1,7 +1,7 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.10
+- 문서 버전: 1.11
 - 최종 갱신: 2026-12-04 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
 - 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
@@ -802,3 +802,11 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 - Android applicationId/namespace와 기존 AdMob ID 및 IAP 상품 ID는 사용자 별도 지시 없이 변경하지 않는다.
 - GitHub Actions 실행 47138790745에서 확인된 `local_store.dart:419`의 파손된 SDK1 정규식 및 삽입된 중복 코드 제거. 백업 유효성 검증 및 기존 데이터 병합 정책 유지.
 - SDK/서명 환경이 없는 현재 작업 환경에서는 전체 Flutter/Xcode 빌드 성공을 보장하지 않는다. CI 및 로컬 빌드 확인을 출시 조건으로 유지한다.
+
+
+## 29. 잔여 요구사항 보완 (2026-12-04)
+- 4×4/6×6/대각선 모드별 seed·보드·선택 셀 저장/복원, 새 퍼즐 생성 시 확인. 기존 전문 모드 및 클래식 기록과 분리.
+- Wi-Fi 대전은 상대의 셀별 이동을 검증하여 실제 정답 수를 계산하고 완료 주장/시간을 검증한다. 양쪽 완료 시 최근 100개 기록 저장 및 대전방 화면 표시. 조작된 클라이언트의 자동 풀이 자체는 막지 못한다. 이전 프로토콜과 호환하지 않으므로 양쪽 최신 버전 필요.
+- iCloud 자동 병합 선택 설정(기본 OFF): 게임 화면 밖에서 foreground 복귀 시 최대 5분에 한 번 수동 백업 병합과 동일 정책으로 실행. 설정 활성 시 1회 시도. Apple capability 필요, 실행 중 자동 병합하지 않음. 백그라운드 실시간 동기화는 미구현.
+- CI 47140475141는 Dart parser를 통과했지만 36개 파일 포맷 불일치로 analyze/test/build 미진입. 새 진단 워크플로에서도 검증한다. 아직 빌드 성공을 주장하지 않는다.
+- 미구현: Bluetooth 직접 대전, Mac 타깃, App Clip, iMessage, Game Center/Play Games, 스토어 확정 링크, 전문 변형 난이도/기록/백업 통합. 기존 §27의 미검증 사항 유지.

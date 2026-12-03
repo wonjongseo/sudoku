@@ -135,6 +135,8 @@ class _AppShellState extends State<AppShell>
   bool _soundEnabled = false;
   bool _numberFirst = false, _focusMode = false, _hideCompleted = true;
   bool _liveEnabled = false;
+  bool _cloudAuto = false;
+  DateTime? _cloudLastAttempt;
   String _handLayout = 'center', _gridStyle = 'classic';
   int? _armedNumber;
   String _numberFont = 'default';
@@ -240,6 +242,7 @@ class _AppShellState extends State<AppShell>
       if (_refreshDailyDate() && mounted) setState(() {});
       unawaited(ads.resume());
       unawaited(supportService.refreshEntitlement());
+      unawaited(_autoCloud());
       _actionPending = true;
       unawaited(_publishSurface());
       unawaited(_drainActions());
@@ -283,6 +286,7 @@ class _AppShellState extends State<AppShell>
         _numberFirst = prefs['numberFirst'] == true;
         _focusMode = prefs['focusMode'] == true;
         _liveEnabled = prefs['liveEnabled'] == true;
+        _cloudAuto = prefs['cloudAuto'] == true;
         _hideCompleted = prefs['hideCompleted'] != false;
         _handLayout = ['left', 'center', 'right'].contains(prefs['handLayout']) ? prefs['handLayout'] as String : 'center';
         _gridStyle = ['classic', 'soft', 'strong'].contains(prefs['gridStyle']) ? prefs['gridStyle'] as String : 'classic';
@@ -472,11 +476,19 @@ class _AppShellState extends State<AppShell>
     await _newGame(difficulty,seed:personalSeed(_dailyToday,seasonal),challengeOrigin:origin);
   }
 
-  Future<void> _icloudSync() async {
+  Future<void> _autoCloud() async {
+    if(!_cloudAuto||_busy||_showGame||!_foreground)return;
+    final now=DateTime.now();
+    if(_cloudLastAttempt!=null&&now.difference(_cloudLastAttempt!)<const Duration(minutes:5))return;
+    _cloudLastAttempt=now;
+    await _icloudSync(automatic:true);
+  }
+
+  Future<void> _icloudSync({bool automatic=false}) async {
     if(_busy||kIsWeb||defaultTargetPlatform!=TargetPlatform.iOS)return;
     _modal=true;
     try {
-      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      final confirmed=automatic?true:await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
         title:Text('surface_icloud_sync'.tr),content:Text('surface_icloud_help'.tr),
         actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text('cancel'.tr)),
           FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text('apply'.tr))]));
@@ -491,8 +503,8 @@ class _AppShellState extends State<AppShell>
       if(await channel.invokeMethod<bool>('icloudWrite',Uint8List.fromList(utf8.encode(text)))!=true){
         throw StateError('iCloud write failed');
       }
-      if(mounted)Get.snackbar('appTitle'.tr,'surface_backup_done'.tr);
-    }catch(_){if(mounted)Get.snackbar('appTitle'.tr,'surface_icloud_unavailable'.tr);}
+      if(mounted&&!automatic)Get.snackbar('appTitle'.tr,'surface_backup_done'.tr);
+    }catch(_){if(mounted&&!automatic)Get.snackbar('appTitle'.tr,'surface_icloud_unavailable'.tr);}
     finally{_modal=false;}
   }
 
@@ -784,7 +796,7 @@ class _AppShellState extends State<AppShell>
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
           'soundEnabled': _soundEnabled,
-          'numberFirst': _numberFirst, 'focusMode': _focusMode, 'liveEnabled': _liveEnabled,
+          'numberFirst': _numberFirst, 'focusMode': _focusMode, 'liveEnabled': _liveEnabled, 'cloudAuto': _cloudAuto,
           'hideCompleted': _hideCompleted, 'handLayout': _handLayout, 'gridStyle': _gridStyle,
           'numberFont': _numberFont,
           'guideSeen': _guideSeen,
@@ -3721,7 +3733,10 @@ class _AppShellState extends State<AppShell>
       ListTile(leading: const Icon(Icons.bookmark_outline), title: Text('surface_favorites'.tr), onTap: _showFavorites),
       ListTile(leading: const Icon(Icons.upload_file), title: Text('surface_backup_export'.tr), onTap: () => _backup(false)),
       ListTile(leading: const Icon(Icons.download), title: Text('surface_backup_restore'.tr), onTap: () => _backup(true)),
-      if(!kIsWeb&&defaultTargetPlatform==TargetPlatform.iOS) ListTile(leading:const Icon(Icons.cloud_sync_outlined),title:Text('surface_icloud_sync'.tr),onTap:_icloudSync),
+      if(!kIsWeb&&defaultTargetPlatform==TargetPlatform.iOS)...[
+        ListTile(leading:const Icon(Icons.cloud_sync_outlined),title:Text('surface_icloud_sync'.tr),onTap:()=>_icloudSync()),
+        SwitchListTile(title:Text('surface_cloud_auto'.tr),subtitle:Text('surface_cloud_auto_help'.tr),value:_cloudAuto,onChanged:(v) async {if(_busy)return;setState(()=>_cloudAuto=v);await _save();if(v)unawaited(_autoCloud());}),
+      ],
       SwitchListTile(
         title: Text('autoNotesDesc'.tr),
         value: autoNotes,
