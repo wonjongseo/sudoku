@@ -42,7 +42,7 @@ Map<String,int> aggregateProcess(Iterable<Map<String,dynamic>> records,String gr
 bool hasSeasonAchievement(Set<String> days){
   final groups=<int,int>{};
   for(final day in days){
-    final date=DateTime.tryParse(day);
+    final date=DateTime.tryParse('${day}T00:00:00Z');
     if(date==null||utcDay(date)!=day)continue;
     final year=date.month==12?date.year+1:date.year;
     final quarter=(date.month%12)~/3;
@@ -60,7 +60,7 @@ Map<String,Map<String,dynamic>> readThemePresets(Object? raw){
     if(item.key is! String||(item.key as String).trim().isEmpty||(item.key as String).length>40||item.value is! Map)continue;
     final data=item.value as Map;
     if(data['color'] is! int||!const ['default','mono','serif'].contains(data['font'])||!const ['classic','soft','strong'].contains(data['grid']))continue;
-    result[item.key as String]={'color':(data['color'] as int)&0xffffff|0xff000000,'font':data['font'],'grid':data['grid']};
+    result[item.key as String]={'color':((data['color'] as int)&0xffffff)|0xff000000,'font':data['font'],'grid':data['grid']};
   }
   return result;
 }
