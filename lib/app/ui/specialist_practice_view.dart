@@ -176,7 +176,7 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
                       BorderSide cageBorder(bool major)=>BorderSide(color:colors.tertiary,width:major?.9:0);
                       final label='${'cell'.tr} ${r+1}, ${c+1}: ${board[i]==0?'empty'.tr:symbol(board[i])} ${given?'given'.tr:wrong?'wrong'.tr:''} ${notes[i].isEmpty?'':notes[i].map(symbol).join(', ')} ${labels.containsKey(i)?'Σ ${labels[i]}':''}';
                       return Semantics(label:label,button:true,selected:selected==i,
-                        readOnly:given,child:InkWell(excludeFromSemantics:true,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},
+                        readOnly:given,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},child:InkWell(excludeFromSemantics:true,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},
                           child:Container(decoration:BoxDecoration(
                             color:wrong?colors.errorContainer:selected==i?colors.primaryContainer:
                               kind==SpecialistKind.jigsaw&&region.isOdd?colors.surfaceContainerHighest:colors.surface,
@@ -189,7 +189,7 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
                                   top:cageBorder(r==0||cageEdge(i-p.side)),bottom:cageBorder(r==p.side-1||cageEdge(i+p.side))))))),
                               if(labels.containsKey(i))Positioned(top:2,left:3,child:Text('${labels[i]}',
                                 style:TextStyle(fontSize:(cell*.23).clamp(5.0,10.0).toDouble(),color:colors.tertiary,fontWeight:FontWeight.bold))),
-                              Center(child:board[i]==0?Text(notes[i].toList().join(' '),textAlign:TextAlign.center,
+                              Center(child:board[i]==0?Text(notes[i].map(symbol).join(' '),textAlign:TextAlign.center,
                                 style:TextStyle(fontSize:(cell*.22).clamp(5.0,12.0).toDouble(),color:colors.onSurfaceVariant)):
                                 Text(symbol(board[i]),style:TextStyle(fontSize:(cell*.53).clamp(7.0,30.0).toDouble(),
                                   fontWeight:given?FontWeight.bold:FontWeight.w500,color:wrong?colors.onErrorContainer:colors.onSurface))),
