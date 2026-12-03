@@ -15,6 +15,7 @@ import StoreKit
   private var surfaceChannel: FlutterMethodChannel?
   private var backupPicker: BackupPicker?
   private let gameAudio = GameAudio()
+  private let nearby = NearbyRooms()
 
   override func application(
     _ application: UIApplication,
@@ -54,6 +55,14 @@ import StoreKit
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
           }
+        case "raceAdvertise":
+          guard let port = call.arguments as? Int, (1...65535).contains(port) else { result(false); return }
+          self.nearby.advertise(port: port)
+          result(true)
+        case "raceStopAdvertise":
+          self.nearby.stopAdvertising(); result(nil)
+        case "raceDiscover":
+          self.nearby.discover(result: result)
         case "raceCrypt":
           guard let args = call.arguments as? [String: Any],
                 let key = (args["key"] as? FlutterStandardTypedData)?.data, key.count == 32,
@@ -463,5 +472,56 @@ private enum CloudBackup {
         }
         if let error = error { throw error }
         if let inner = inner { throw inner }
+    }
+}
+
+private final class NearbyRooms: NSObject, NetServiceBrowserDelegate, NetServiceDelegate {
+    private let type = "_daily-sudoku._tcp."
+    private var publisher: NetService?
+    private var browser: NetServiceBrowser?
+    private var pending: [NetService] = []
+    private var found: [[String: Any]] = []
+    private var callback: FlutterResult?
+    private var token = UUID()
+
+    func advertise(port: Int) {
+        stopAdvertising()
+        let name = "Sudoku-" + UUID().uuidString.prefix(8)
+        let service = NetService(domain: "local.", type: type, name: String(name), port: Int32(port))
+        service.publish()
+        publisher = service
+    }
+    func stopAdvertising() { publisher?.stop(); publisher = nil }
+
+    func discover(result: @escaping FlutterResult) {
+        guard callback == nil else { result([]); return }
+        found = []; pending = []; callback = result
+        let browser = NetServiceBrowser()
+        browser.delegate = self
+        self.browser = browser
+        let current = UUID(); token = current
+        browser.searchForServices(ofType: type, inDomain: "local.")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [weak self] in
+            guard let self = self, self.token == current else { return }
+            self.finish()
+        }
+    }
+    private func finish() {
+        let result = callback
+        callback = nil
+        browser?.stop(); browser = nil
+        pending.forEach { $0.stop() }; pending = []
+        result?(found)
+    }
+    func netServiceBrowser(_ browser: NetServiceBrowser, didFind service: NetService, moreComing: Bool) {
+        guard callback != nil, pending.count < 12 else { return }
+        pending.append(service); service.delegate = self; service.resolve(withTimeout: 3)
+    }
+    func netServiceBrowser(_ browser: NetServiceBrowser, didNotSearch errorDict: [String : NSNumber]) { finish() }
+    func netServiceDidResolveAddress(_ sender: NetService) {
+        guard callback != nil, let host = sender.hostName, (1...65535).contains(sender.port) else { return }
+        if !found.contains(where: { $0["host"] as? String == host && $0["port"] as? Int == sender.port }) {
+            found.append(["name": sender.name, "host": host, "port": sender.port])
+        }
     }
 }
