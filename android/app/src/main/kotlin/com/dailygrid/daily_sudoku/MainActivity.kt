@@ -18,6 +18,7 @@ class MainActivity : FlutterActivity() {
     private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
     private var backupRequest: MethodChannel.Result? = null
     private var tones: ToneGenerator? = null
+    private var nearby: NearbyRooms? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -28,6 +29,19 @@ class MainActivity : FlutterActivity() {
                     val data = call.arguments as? Map<*, *>
                     if (data == null) result.error("invalid", "Invalid snapshot", null)
                     else { NativeSurfaces.publish(this, data); result.success(null) }
+                }
+                "raceAdvertise" -> {
+                    val port = call.arguments as? Int
+                    if (port == null || port !in 1..65535) result.success(false)
+                    else {
+                        val rooms = nearby ?: NearbyRooms(this).also { nearby=it }
+                        result.success(rooms.advertise(port))
+                    }
+                }
+                "raceStopAdvertise" -> { nearby?.stopAdvertising(); result.success(null) }
+                "raceDiscover" -> {
+                    val rooms = nearby ?: NearbyRooms(this).also { nearby=it }
+                    rooms.discover(result)
                 }
                 "raceCrypt" -> {
                     val args = call.arguments as? Map<*, *>
@@ -158,6 +172,8 @@ class MainActivity : FlutterActivity() {
         reminderRequest = null
         backupRequest?.success(null)
         backupRequest = null
+        nearby?.close()
+        nearby = null
         tones?.release()
         tones = null
         super.cleanUpFlutterEngine(flutterEngine)
