@@ -20,6 +20,7 @@ import '../services/storage/local_store.dart';
 import '../sudoku/engine/sudoku_engine.dart';
 import 'ad_test_panel.dart';
 import 'game_over_view.dart';
+import 'feedback_dialog.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
@@ -3344,6 +3345,20 @@ class _AppShellState extends State<AppShell>
           leading: const Icon(Icons.privacy_tip_outlined),
           onTap: ads.showPrivacyOptions,
         ),
+      ListTile(
+        key: const ValueKey('reportBug'),
+        leading: const Icon(Icons.bug_report_outlined),
+        title: Text('surface_feedback_bug'.tr),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showFeedbackDialog(context, bug: true),
+      ),
+      ListTile(
+        key: const ValueKey('contactSupport'),
+        leading: const Icon(Icons.mail_outline),
+        title: Text('surface_feedback_contact'.tr),
+        trailing: const Icon(Icons.chevron_right),
+        onTap: () => showFeedbackDialog(context, bug: false),
+      ),
       ListTile(title: Text('saved'.tr), leading: const Icon(Icons.offline_pin)),
       const Divider(height: 30),
       ListTile(
