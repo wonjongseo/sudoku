@@ -1,0 +1,245 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+import 'dart:math';
+import 'package:flutter/foundation.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:get/get.dart';
+import '../features/puzzle_features.dart';
+import '../core/enums/difficulty.dart';
+import '../sudoku/engine/sudoku_engine.dart';
+
+/// A private IPv4 room, opened only by explicit user action.
+bool privateIpv4(String text) {
+  final parts = text.split('.');
+  if (parts.length != 4) return false;
+  final values = parts.map(int.tryParse).toList();
+  if (values.any((v) => v == null || v < 0 || v > 255)) return false;
+  return values[0] == 10 || (values[0] == 192 && values[1] == 168) ||
+      (values[0] == 172 && values[1]! >= 16 && values[1]! <= 31);
+}
+
+List<int> _racePuzzle(int seed) => SudokuEngine.generate(seed: seed, clues: 40);
+(List<int>, List<int>) _decodeRace(String code) {
+  final puzzle = PuzzleCode.decode(code).$1;
+  return (puzzle, SudokuEngine.solveCopy(puzzle));
+}
+
+/// Bounded newline JSON. No device identifiers, names, ads or account data.
+class _Wire {
+  _Wire(this.socket, this.receive, this.closed) {
+    subscription = socket.listen(_bytes, onError: (Object _) => close(), onDone: close);
+  }
+  final Socket socket;
+  final void Function(Map<String,dynamic>) receive;
+  final VoidCallback closed;
+  late final StreamSubscription<Uint8List> subscription;
+  final _buffer = <int>[];
+  bool ended = false;
+  void _bytes(Uint8List data) {
+    if (ended) return;
+    try {
+      for (final byte in data) {
+        if (byte == 10) {
+          final msg = jsonDecode(utf8.decode(_buffer));
+          _buffer.clear();
+          if (msg is! Map<String,dynamic>) throw const FormatException();
+          receive(msg);
+          if (ended) return;
+        } else {
+          _buffer.add(byte);
+          if (_buffer.length > 2048) throw const FormatException();
+        }
+      }
+    } catch (_) { close(); }
+  }
+  void send(Map<String,Object?> message) {
+    if (!ended) {
+      try { socket.write('${jsonEncode(message)}\n'); } catch (_) { close(); }
+    }
+  }
+  void close() {
+    if (ended) return;
+    ended = true;
+    unawaited(subscription.cancel());
+    socket.destroy();
+    closed();
+  }
+}
+
+class LocalRaceView extends StatefulWidget {
+  const LocalRaceView({super.key});
+  @override
+  State<LocalRaceView> createState() => _LocalRaceViewState();
+}
+class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserver {
+  final entry = TextEditingController();
+  ServerSocket? server;
+  _Wire? wire;
+  Timer? deadline, ticker;
+  final clock = Stopwatch();
+  List<int>? puzzle, solution;
+  List<int> board = [];
+  String? room, pin, error;
+  bool host = false, busy = false, started = false, disposed = false, ended = false, preparing = false;
+  int selected = 0, peerCorrect = 0;
+  int? ownFinish, peerFinish;
+  int get total => puzzle?.where((n)=>n==0).length ?? 0;
+  int get correct => puzzle == null ? 0 : List.generate(81, (i)=>i)
+      .where((i)=>puzzle![i]==0 && board[i]==solution![i]).length;
+  @override
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
+      if (busy || started || server != null) _end('surface_race_closed');
+    }
+  }
+  void _end(String? reason) {
+    ended = true;
+    deadline?.cancel(); ticker?.cancel(); clock.stop();
+    final s=server;server=null;if(s!=null)unawaited(s.close());
+    final w=wire;wire=null;w?.close();
+    if (!disposed && mounted) setState(() {busy=false;error=reason;});
+  }
+  @override
+  void dispose() { disposed=true;WidgetsBinding.instance.removeObserver(this);_end(null);entry.dispose();super.dispose(); }
+  void _reset() {
+    ended=false;started=false;host=false;preparing=false;room=null;pin=null;
+    error=null;puzzle=null;solution=null;board=[];ownFinish=null;peerFinish=null;
+    peerCorrect=0;clock.reset();
+  }
+  void _timeout(Duration limit) {
+    deadline?.cancel();
+    deadline=Timer(limit, ()=>_end('surface_race_closed'));
+  }
+  Future<void> _host() async {
+    if(busy||started)return;
+    setState((){_reset();busy=true;host=true;});
+    try {
+      final interfaces=await NetworkInterface.list(type:InternetAddressType.IPv4);
+      final ips=interfaces.expand((i)=>i.addresses).where((ip)=>privateIpv4(ip.address)).toList();
+      if(ips.isEmpty)throw StateError('No private address');
+      final generated=await compute(_racePuzzle,Random.secure().nextInt(1<<31));
+      final code=PuzzleCode.encode(generated,Difficulty.easy);
+      final decoded=await compute(_decodeRace,code);
+      if(!mounted||ended)return;
+      puzzle=decoded.$1;solution=decoded.$2;
+      pin=Random.secure().nextInt(1000000).toString().padLeft(6,'0');
+      final opened=await ServerSocket.bind(ips.first,0);
+      if(!mounted||ended){await opened.close();return;}
+      server=opened;
+      setState(()=>room='${ips.first.address}:${opened.port}:$pin');
+      _timeout(const Duration(minutes:3));
+      opened.listen((socket){
+        if(ended||wire!=null||!privateIpv4(socket.remoteAddress.address)){socket.destroy();return;}
+        _attach(socket);
+        _timeout(const Duration(seconds:20));
+      },onError:(Object _)=>_end('surface_race_closed'));
+    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+  }
+  Future<void> _join() async {
+    if(busy||started)return;
+    final parts=entry.text.trim().split(':');
+    final port=parts.length==3?int.tryParse(parts[1]):null;
+    if(parts.length!=3||!privateIpv4(parts[0])||port==null||port<1||port>65535||
+        !RegExp(r'^[0-9]{6}$').hasMatch(parts[2])){
+      setState(()=>error='surface_race_error');return;
+    }
+    setState((){_reset();busy=true;});
+    try {
+      final socket=await Socket.connect(parts[0],port,timeout:const Duration(seconds:10));
+      if(!mounted||ended){socket.destroy();return;}
+      _attach(socket);_timeout(const Duration(seconds:20));
+      wire?.send({'type':'join','pin':parts[2]});
+    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+  }
+  void _attach(Socket socket) {
+    wire=_Wire(socket,_message,(){if(!ended)_end('surface_race_closed');});
+  }
+  Future<void> _prepare(String code) async {
+    try {
+      final decoded=await compute(_decodeRace,code);
+      if(!mounted||ended)return;
+      puzzle=decoded.$1;solution=decoded.$2;
+      wire?.send({'type':'ready'});
+    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+  }
+  void _message(Map<String,dynamic> msg) {
+    if(ended||!mounted)return;
+    final type=msg['type'];
+    if(!started){
+      if(host&&type=='join'&&!preparing&&msg['pin']==pin){
+        preparing=true;
+        final s=server;server=null;if(s!=null)unawaited(s.close());
+        wire?.send({'type':'puzzle','code':PuzzleCode.encode(puzzle!,Difficulty.easy)});
+      }else if(!host&&type=='puzzle'&&!preparing&&msg['code'] is String&&
+          (msg['code'] as String).length<=110){
+        preparing=true;unawaited(_prepare(msg['code'] as String));
+      }else if(host&&type=='ready'&&preparing&&puzzle!=null){
+        wire?.send({'type':'start'});_start();
+      }else if(!host&&type=='start'&&preparing&&puzzle!=null){_start();}
+      else {_end('surface_race_error');}
+      return;
+    }
+    if(type=='progress'&&msg['correct'] is int){
+      final n=msg['correct'] as int;
+      if(n<0||n>total){_end('surface_race_error');return;}
+      setState(()=>peerCorrect=n);
+    }else if(type=='finish'&&msg['seconds'] is int&&peerFinish==null){
+      final n=msg['seconds'] as int;
+      if(n<0||n>3600){_end('surface_race_error');return;}
+      setState((){peerFinish=n;peerCorrect=total;});
+    }else {_end('surface_race_error');}
+  }
+  void _start() {
+    deadline?.cancel();_timeout(const Duration(hours:1));
+    setState((){started=true;busy=false;board=[...puzzle!];selected=board.indexOf(0);});
+    clock.start();ticker=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&!ended)setState((){});});
+  }
+  void _input(int n) {
+    if(ended||ownFinish!=null||selected<0||puzzle![selected]!=0)return;
+    setState((){
+      board[selected]=n;
+      if(correct==total){ownFinish=clock.elapsed.inSeconds;clock.stop();}
+    });
+    wire?.send({'type':'progress','correct':correct});
+    if(ownFinish!=null)wire?.send({'type':'finish','seconds':ownFinish});
+  }
+  @override
+  Widget build(BuildContext context) {
+    final colors=Theme.of(context).colorScheme;
+    return Scaffold(appBar:AppBar(title:Text('surface_local_race'.tr)),body:SafeArea(
+      child:ListView(padding:const EdgeInsets.all(16),children:[
+        Text('surface_race_help'.tr),
+        if(error!=null) Text(error!.tr,style:TextStyle(color:colors.error)),
+        if(!started)...[
+          FilledButton(onPressed:busy?null:_host,child:Text('surface_race_host'.tr)),
+          if(room!=null)...[
+            SelectableText(room!),
+            TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:room!)),child:Text('copy'.tr)),
+          ],
+          TextField(controller:entry,enabled:!busy,decoration:const InputDecoration(hintText:'192.168.1.10:12345:123456')),
+          OutlinedButton(onPressed:busy?null:_join,child:Text('surface_race_join'.tr)),
+          if(busy) const LinearProgressIndicator(),
+        ]else...[
+          Text('${'surface_race_you'.tr} · $correct/$total · ${ownFinish??clock.elapsed.inSeconds}s'),
+          LinearProgressIndicator(value:total==0?0:correct/total),
+          Text('${'surface_race_peer'.tr} · $peerCorrect/$total${peerFinish==null?'':' · ${peerFinish}s'}'),
+          LinearProgressIndicator(value:total==0?0:peerCorrect/total),
+          Center(child:ConstrainedBox(constraints:const BoxConstraints(maxWidth:480),child:AspectRatio(aspectRatio:1,child:
+            GridView.builder(physics:const NeverScrollableScrollPhysics(),itemCount:81,gridDelegate:const SliverGridDelegateWithFixedCrossAxisCount(crossAxisCount:9),
+              itemBuilder:(_,i)=>InkWell(onTap:ended||ownFinish!=null?null:()=>setState(()=>selected=i),child:Container(
+                decoration:BoxDecoration(color:board[i]!=0&&board[i]!=solution![i]?colors.errorContainer:selected==i?colors.primaryContainer:colors.surface,
+                  border:Border(left:BorderSide(color:colors.outline,width:i%3==0?2:.5),top:BorderSide(color:colors.outline,width:i~/9%3==0?2:.5),right:BorderSide(color:colors.outline,width:i%9==8?2:0),bottom:BorderSide(color:colors.outline,width:i~/9==8?2:0))),
+                child:Center(child:Text(board[i]==0?'':'${board[i]}',style:TextStyle(fontWeight:puzzle![i]==0?FontWeight.normal:FontWeight.bold))))))))),
+          Wrap(spacing:5,children:[for(var n=1;n<=9;n++)OutlinedButton(onPressed:ended||ownFinish!=null?null:()=>_input(n),child:Text('$n')),
+            IconButton(onPressed:ended||ownFinish!=null?null:()=>_input(0),icon:const Icon(Icons.backspace_outlined),tooltip:'erase'.tr)]),
+          if(ownFinish!=null)Text('surface_solved'.tr),
+        ],
+        if(busy||started)TextButton(onPressed:()=>_end('surface_race_closed'),child:Text('close'.tr)),
+        if(ended&&started)TextButton(onPressed:()=>setState(_reset),child:Text('newGame'.tr)),
+      ])));
+  }
+}
