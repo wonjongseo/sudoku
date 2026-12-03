@@ -29,6 +29,23 @@ class MainActivity : FlutterActivity() {
                     if (data == null) result.error("invalid", "Invalid snapshot", null)
                     else { NativeSurfaces.publish(this, data); result.success(null) }
                 }
+                "raceCrypt" -> {
+                    val args = call.arguments as? Map<*, *>
+                    val key = args?.get("key") as? ByteArray
+                    val nonce = args?.get("nonce") as? ByteArray
+                    val data = args?.get("data") as? ByteArray
+                    val seal = args?.get("seal") as? Boolean
+                    if (key?.size != 32 || nonce?.size != 12 || data == null || data.size > 2064 || seal == null || (!seal && data.size < 16)) {
+                        result.error("crypto", "Invalid frame", null)
+                    } else try {
+                        val cipher = javax.crypto.Cipher.getInstance("AES/GCM/NoPadding")
+                        cipher.init(if (seal) javax.crypto.Cipher.ENCRYPT_MODE else javax.crypto.Cipher.DECRYPT_MODE,
+                            javax.crypto.spec.SecretKeySpec(key, "AES"), javax.crypto.spec.GCMParameterSpec(128, nonce))
+                        result.success(cipher.doFinal(data))
+                    } catch (_: Exception) {
+                        result.error("crypto", "Frame authentication failed", null)
+                    }
+                }
                 "gameSound" -> {
                     val sound = when (call.arguments as? String) {
                         "note" -> Pair(ToneGenerator.TONE_PROP_BEEP, 55)
