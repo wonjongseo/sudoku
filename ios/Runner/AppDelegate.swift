@@ -9,6 +9,7 @@ import UserNotifications
 @objc class AppDelegate: FlutterAppDelegate {
   private let watchReceiver = WatchReceiver()
   private var surfaceChannel: FlutterMethodChannel?
+  private var backupPicker: BackupPicker?
 
   override func application(
     _ application: UIApplication,
@@ -54,6 +55,23 @@ import UserNotifications
           }
           DispatchQueue.main.async {
             UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+          }
+        case "pickBackup":
+          DispatchQueue.main.async { [weak self, weak controller] in
+            guard let self = self, let controller = controller, self.backupPicker == nil else {
+              result(FlutterError(code: "busy", message: "Picker unavailable", details: nil)); return
+            }
+            let delegate = BackupPicker { [weak self] value in
+              self?.backupPicker = nil
+              result(value)
+            }
+            self.backupPicker = delegate
+            let picker = UIDocumentPickerViewController(documentTypes: ["public.json", "public.plain-text", "public.data"], in: .import)
+            picker.delegate = delegate
+            picker.allowsMultipleSelection = false
+            var presenter: UIViewController = controller
+            while let next = presenter.presentedViewController { presenter = next }
+            presenter.present(picker, animated: true)
           }
         case "takeAction":
           result(SurfaceStore.take())
@@ -102,6 +120,34 @@ import UserNotifications
     }
   }
 
+}
+
+private final class BackupPicker: NSObject, UIDocumentPickerDelegate {
+    let completion: (Any?) -> Void
+    init(completion: @escaping (Any?) -> Void) { self.completion = completion }
+    func documentPickerWasCancelled(_ controller: UIDocumentPickerViewController) {
+        completion(nil)
+    }
+    func documentPicker(_ controller: UIDocumentPickerViewController, didPickDocumentsAt urls: [URL]) {
+        guard let url = urls.first else { completion(nil); return }
+        DispatchQueue.global(qos: .userInitiated).async {
+            let access = url.startAccessingSecurityScopedResource()
+            defer { if access { url.stopAccessingSecurityScopedResource() } }
+            do {
+                let handle = try FileHandle(forReadingFrom: url)
+                defer { handle.closeFile() }
+                let data = handle.readData(ofLength: 16 * 1024 * 1024 + 1)
+                guard data.count <= 16 * 1024 * 1024 else {
+                    throw NSError(domain: "SudokuBackup", code: 1)
+                }
+                DispatchQueue.main.async { self.completion(FlutterStandardTypedData(bytes: data)) }
+            } catch {
+                DispatchQueue.main.async {
+                    self.completion(FlutterError(code: "backup", message: "Cannot read backup", details: nil))
+                }
+            }
+        }
+    }
 }
 
 @available(iOS 16.0, *)
