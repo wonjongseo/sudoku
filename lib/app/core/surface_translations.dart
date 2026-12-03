@@ -95,6 +95,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': 'Technique',
     'surface_find_example': 'Find an example',
     'surface_no_example': 'No example found. Try another technique.',
+    'surface_backup_export': 'Export game backup',
+    'surface_backup_restore': 'Restore game backup',
+    'surface_backup_merge':
+        'Merge records, unfinished games and favorites. Existing data wins if there is a conflict.',
+    'surface_backup_done': 'Backup merged',
+    'surface_backup_failed': 'Backup could not be processed',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -182,6 +188,11 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': '풀이 기술',
     'surface_find_example': '예제 찾기',
     'surface_no_example': '예제를 찾지 못했습니다. 다른 기술을 선택하세요.',
+    'surface_backup_export': '게임 백업 내보내기',
+    'surface_backup_restore': '게임 백업 복원',
+    'surface_backup_merge': '기록, 진행 중 게임, 즐겨찾기를 병합합니다. 충돌 시 기존 데이터를 유지합니다.',
+    'surface_backup_done': '백업 병합 완료',
+    'surface_backup_failed': '백업을 처리하지 못했습니다.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -269,6 +280,11 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': '解法',
     'surface_find_example': '例題を探す',
     'surface_no_example': '例題が見つかりません。別の解法を選んでください。',
+    'surface_backup_export': 'ゲームのバックアップを保存',
+    'surface_backup_restore': 'バックアップを復元',
+    'surface_backup_merge': '記録・途中のゲーム・お気に入りを統合します。競合時は既存データを保持します。',
+    'surface_backup_done': 'バックアップを統合しました',
+    'surface_backup_failed': 'バックアップを処理できませんでした',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -356,6 +372,11 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': '解题技巧',
     'surface_find_example': '查找示例',
     'surface_no_example': '未找到示例，请尝试其他技巧。',
+    'surface_backup_export': '导出游戏备份',
+    'surface_backup_restore': '恢复游戏备份',
+    'surface_backup_merge': '合并记录、未完成游戏和收藏。冲突时保留现有数据。',
+    'surface_backup_done': '备份已合并',
+    'surface_backup_failed': '无法处理备份',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -443,6 +464,11 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': '解題技巧',
     'surface_find_example': '尋找範例',
     'surface_no_example': '未找到範例，請嘗試其他技巧。',
+    'surface_backup_export': '匯出遊戲備份',
+    'surface_backup_restore': '還原遊戲備份',
+    'surface_backup_merge': '合併記錄、未完成遊戲和收藏。衝突時保留現有資料。',
+    'surface_backup_done': '備份已合併',
+    'surface_backup_failed': '無法處理備份',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -543,6 +569,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': 'Técnica',
     'surface_find_example': 'Buscar ejemplo',
     'surface_no_example': 'No hay ejemplo. Prueba otra técnica.',
+    'surface_backup_export': 'Exportar copia del juego',
+    'surface_backup_restore': 'Restaurar copia del juego',
+    'surface_backup_merge':
+        'Combina registros, partidas y favoritos. Conserva los datos existentes si hay conflicto.',
+    'surface_backup_done': 'Copia combinada',
+    'surface_backup_failed': 'No se pudo procesar la copia',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -645,6 +677,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': 'Technique',
     'surface_find_example': 'Trouver un exemple',
     'surface_no_example': 'Aucun exemple. Essayez une autre technique.',
+    'surface_backup_export': 'Exporter une sauvegarde',
+    'surface_backup_restore': 'Restaurer une sauvegarde',
+    'surface_backup_merge':
+        'Fusionne historique, parties et favoris. Les données existantes sont conservées en cas de conflit.',
+    'surface_backup_done': 'Sauvegarde fusionnée',
+    'surface_backup_failed': 'Impossible de traiter la sauvegarde',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -746,6 +784,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': 'Technik',
     'surface_find_example': 'Beispiel suchen',
     'surface_no_example': 'Kein Beispiel. Wähle eine andere Technik.',
+    'surface_backup_export': 'Spielsicherung exportieren',
+    'surface_backup_restore': 'Spielsicherung wiederherstellen',
+    'surface_backup_merge':
+        'Verlauf, offene Spiele und Favoriten zusammenführen. Bestehende Daten haben Vorrang.',
+    'surface_backup_done': 'Sicherung zusammengeführt',
+    'surface_backup_failed': 'Sicherung konnte nicht verarbeitet werden',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -846,6 +890,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_technique': 'Técnica',
     'surface_find_example': 'Buscar exemplo',
     'surface_no_example': 'Nenhum exemplo. Tente outra técnica.',
+    'surface_backup_export': 'Exportar backup do jogo',
+    'surface_backup_restore': 'Restaurar backup do jogo',
+    'surface_backup_merge':
+        'Mescla registros, partidas e favoritos. Em caso de conflito, mantém os dados atuais.',
+    'surface_backup_done': 'Backup mesclado',
+    'surface_backup_failed': 'Não foi possível processar o backup',
   },
 };
 // dart format on
