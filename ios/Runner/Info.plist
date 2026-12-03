@@ -208,6 +208,8 @@
             <string>3qcr597p9d.skadnetwork</string>
         </dict>
     </array>
+    <key>NSLocalNetworkUsageDescription</key>
+    <string>Connect to a nearby player on the same Wi-Fi network for a Sudoku race.</string>
     <key>NSSupportsLiveActivities</key>
     <true/>
     <key>NSCameraUsageDescription</key>
