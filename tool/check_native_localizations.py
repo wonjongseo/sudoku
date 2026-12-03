@@ -35,7 +35,7 @@ for module in ('app', 'wear'):
 
 apple = ROOT / 'ios/NativeSurfaces/Localization'
 project = (ROOT / 'ios/Runner.xcodeproj/project.pbxproj').read_text(encoding='utf-8')
-for table, target_count in [('Localizable.strings', 4), ('InfoPlist.strings', 4), ('AppShortcuts.strings', 1)]:
+for table, target_count in [('Localizable.strings', 5), ('InfoPlist.strings', 4), ('AppShortcuts.strings', 1)]:
     files = sorted(apple.glob(f'*.lproj/{table}'))
     assert len(files) == len(languages), table
     assert len(re.findall(rf'/\* {re.escape(table)} in Resources \*/ = \{{isa = PBXBuildFile;', project)) == target_count, table
