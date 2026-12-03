@@ -117,6 +117,7 @@ class SupportService extends GetxController {
     } catch (_) {
       available.value = false;
       products.clear();
+      removeAdsProduct.value = null;
     }
   }
 
