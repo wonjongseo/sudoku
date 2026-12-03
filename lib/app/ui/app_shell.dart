@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show compute;
@@ -21,6 +23,8 @@ import '../sudoku/engine/sudoku_engine.dart';
 import 'ad_test_panel.dart';
 import 'game_over_view.dart';
 import 'feedback_dialog.dart';
+import 'practice_extras.dart';
+import '../features/retention_tools.dart';
 
 Map<String, Object?> _generatePuzzleInBackground(Map<String, int> args) {
   final difficulty = Difficulty.values[args['difficulty']!];
@@ -121,6 +125,11 @@ class _AppShellState extends State<AppShell>
   int? _reminderMinutes;
   int _weeklyGoal = 3;
   String _recordFilter = 'classic';
+  int _recordDays = 0;
+  bool _soundEnabled = false;
+  String _numberFont = 'default';
+  bool _guideSeen = false;
+  final Set<String> _favorites = {};
   Timer? timer;
   String language = 'system';
   ThemeMode selectedTheme = ThemeMode.system;
@@ -237,6 +246,7 @@ class _AppShellState extends State<AppShell>
       }
       records = await store.loadRecords();
       final prefs = await Get.find<LocalStore>().loadSettings();
+      _guideSeen = prefs != null && prefs['guideSeen'] != false;
       if (prefs != null) {
         final mode = prefs['theme'] as String? ?? 'system';
         selectedTheme = ThemeMode.values.firstWhere(
@@ -254,6 +264,11 @@ class _AppShellState extends State<AppShell>
         practice = prefs['practice'] as bool? ?? false;
         colorFriendly = prefs['colorFriendly'] as bool? ?? false;
         hapticsEnabled = prefs['hapticsEnabled'] as bool? ?? true;
+        _soundEnabled = prefs['soundEnabled'] == true;
+        _numberFont = const ['default', 'mono', 'serif'].contains(prefs['numberFont'])
+            ? prefs['numberFont'] as String : 'default';
+        _guideSeen = prefs['guideSeen'] != false;
+        _favorites..clear()..addAll((prefs['favorites'] as List? ?? const []).whereType<String>());
         _reminderMinutes = prefs['reminderMinutes'] as int?;
         _weeklyGoal = (prefs['weeklyGoal'] as int? ?? 3).clamp(1, 7);
         boardTint = Color(prefs['boardTint'] as int? ?? 0xfff5f7f3);
@@ -270,6 +285,11 @@ class _AppShellState extends State<AppShell>
     }
     if (mounted) {
       setState(() => loading = false);
+      if (!_guideSeen && _loadError == null && records.isEmpty && _slots.isEmpty) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_busy && tab == 0 && !_showGame) unawaited(_guide());
+        });
+      }
       unawaited(_publishSurface());
       unawaited(_drainActions());
     }
@@ -310,12 +330,18 @@ class _AppShellState extends State<AppShell>
     if (!mounted || loading || _loadError != null) return;
     final today = utcDay(_dailyToday);
     final quiz = MicroPuzzle.forDay(_dailyToday);
+    final normal = _slots['normal'];
+    final correct = normal == null ? 0 : List.generate(81, (i) => i)
+        .where((i) => normal.puzzle[i] == 0 && normal.board[i] == normal.solution[i]).length;
+    final total = normal?.puzzle.where((n) => n == 0).length ?? 0;
     try {
     await _surface.publish({
       'schemaVersion': 1,
       'language': language,
       'day': today,
       'normalFilled': _slots['normal']?.board.where((n) => n != 0).length ?? 0,
+      'normalCorrect': correct,
+      'normalTotal': total,
       'weekCompleted': [for (var i = 6; i >= 0; i--) dailyWins(records).contains(utcDay(_dailyToday.subtract(Duration(days: i))))],
       'dailyStatus': _dayStatus(_dailyToday, dailyOutcomes(records)).name,
       'streak': dailyStreak(records, now: _dailyNow),
@@ -377,9 +403,180 @@ class _AppShellState extends State<AppShell>
     _modal = true;
     try {
       await Navigator.push<void>(context,
-          MaterialPageRoute(builder: (_) => const AcademyView()));
+          MaterialPageRoute(builder: (_) => AcademyView(initialDifficulty: recommendedDifficulty(records))));
     } finally {
       _modal = false;
+    }
+  }
+
+  Future<void> _guide() async {
+    if (_busy) return;
+    _modal = true;
+    bool example = false;
+    try {
+      example = await Navigator.push<bool>(context,
+        MaterialPageRoute(builder: (_) => const SudokuGuideView())) ?? false;
+      _guideSeen = true;
+      await _save();
+    } finally {
+      _modal = false;
+    }
+    if (example && mounted) await _academy();
+  }
+
+  Future<void> _variant() async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      await Navigator.push<void>(context,
+        MaterialPageRoute(builder: (_) => const VariantPracticeView()));
+    } finally {
+      _modal = false;
+    }
+  }
+
+  String? _recordCode(Map<String, dynamic> record) {
+    final puzzle = record['puzzle'];
+    if (puzzle is! List || puzzle.length != 81 ||
+        puzzle.any((v) => v is! int || v < 0 || v > 9)) return null;
+    try {
+      return PuzzleCode.encode(List<int>.from(puzzle),
+        Difficulty.values.byName(record['difficulty'] as String));
+    } catch (_) { return null; }
+  }
+
+  Future<void> _replayCode(String code) async {
+    if (_busy) return;
+    try {
+      final parsed = await compute(PuzzleCode.decode, code);
+      if (!mounted || !await _confirmReplace()) return;
+      await _newGame(parsed.$2, imported: parsed.$1, replay: true);
+    } catch (_) {
+      if (mounted) Get.snackbar('appTitle'.tr, 'invalidCode'.tr);
+    }
+  }
+
+  Future<void> _backup(bool restore) async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      if (!await _save() || !mounted) return;
+      if (restore) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('surface_backup_restore'.tr),
+            content: Text('surface_backup_merge'.tr),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('apply'.tr)),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        const channel = MethodChannel('daily_sudoku/surface');
+        final data = await channel.invokeMethod<Uint8List>('pickBackup');
+        if (data == null || !mounted) return;
+        await store.mergeBackup(utf8.decode(data));
+        if (!mounted) return;
+        await _restore();
+        if (mounted) Get.snackbar('appTitle'.tr, 'surface_backup_done'.tr);
+      } else {
+        final text = await store.exportBackup();
+        if (!mounted) return;
+        final box = context.findRenderObject() as RenderBox?;
+        await SharePlus.instance.share(ShareParams(
+          files: [XFile.fromData(Uint8List.fromList(utf8.encode(text)),
+              mimeType: 'application/json', name: 'daily-sudoku-backup.json')],
+          fileNameOverrides: const ['daily-sudoku-backup.json'],
+          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ));
+      }
+    } catch (_) {
+      if (mounted) Get.snackbar('appTitle'.tr, 'surface_backup_failed'.tr);
+    } finally {
+      _modal = false;
+    }
+  }
+
+  Future<void> _showFavorites() async {
+    if (_busy) return;
+    _modal = true;
+    String? selectedCode;
+    try {
+      selectedCode = await showDialog<String>(
+        context: context,
+        builder: (dialogContext) => StatefulBuilder(builder: (context, refresh) =>
+          AlertDialog(
+            title: Text('surface_favorites'.tr),
+            content: SizedBox(width: 420, child: SingleChildScrollView(
+              child: Column(mainAxisSize: MainAxisSize.min, children: [
+                if (_favorites.isEmpty) const Text('—'),
+                for (final code in _favorites.toList())
+                  ListTile(
+                    title: Text(code.split(':').length == 3
+                      ? code.split(':')[1].tr : '—'),
+                    subtitle: Text(code.split(':').last, maxLines: 2,
+                      overflow: TextOverflow.ellipsis),
+                    onTap: () => Navigator.pop(dialogContext, code),
+                    trailing: IconButton(
+                      tooltip: 'surface_remove_favorite'.tr,
+                      icon: const Icon(Icons.bookmark_remove_outlined),
+                      onPressed: () {
+                        refresh(() => _favorites.remove(code));
+                        unawaited(_save());
+                      },
+                    ),
+                  ),
+              ]),
+            )),
+            actions: [TextButton(onPressed: () => Navigator.pop(dialogContext),
+              child: Text('close'.tr))],
+          ),
+        ),
+      );
+    } finally {
+      _modal = false;
+    }
+    if (mounted) setState(() {});
+    if (selectedCode != null && mounted) await _replayCode(selectedCode);
+  }
+
+  Future<void> _recordActions(Map<String, dynamic> record) async {
+    if (_busy) return;
+    final code = _recordCode(record);
+    _modal = true;
+    String? action;
+    try {
+      action = await showModalBottomSheet<String>(
+        context: context,
+        builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min,
+          children: [
+            if (record['frames'] is List)
+              ListTile(leading: const Icon(Icons.play_arrow),
+                title: Text('replay'.tr), onTap: () => Navigator.pop(ctx, 'review')),
+            if (code != null) ...[
+              ListTile(leading: const Icon(Icons.refresh),
+                title: Text('surface_play_again'.tr),
+                onTap: () => Navigator.pop(ctx, 'retry')),
+              ListTile(leading: Icon(_favorites.contains(code)
+                  ? Icons.bookmark_remove_outlined : Icons.bookmark_add_outlined),
+                title: Text((_favorites.contains(code)
+                  ? 'surface_remove_favorite' : 'surface_favorites').tr),
+                onTap: () => Navigator.pop(ctx, 'favorite')),
+            ],
+          ],
+        )),
+      );
+    } finally { _modal = false; }
+    if (!mounted) return;
+    if (action == 'review') await _replay(record);
+    if (action == 'retry' && code != null) await _replayCode(code);
+    if (action == 'favorite' && code != null) {
+      setState(() {
+        if (!_favorites.remove(code)) _favorites.add(code);
+      });
+      await _save();
     }
   }
 
@@ -442,6 +639,10 @@ class _AppShellState extends State<AppShell>
           'practice': practice,
           'colorFriendly': colorFriendly,
           'hapticsEnabled': hapticsEnabled,
+          'soundEnabled': _soundEnabled,
+          'numberFont': _numberFont,
+          'guideSeen': _guideSeen,
+          'favorites': _favorites.toList(),
           'reminderMinutes': _reminderMinutes,
           'weeklyGoal': _weeklyGoal,
           'boardTint': boardTint.toARGB32(),
@@ -462,6 +663,7 @@ class _AppShellState extends State<AppShell>
     String? dailyDate,
     List<int>? imported,
     bool quick = false,
+    bool replay = false,
   }) async {
     if (generating || _finishing || _hintBusy || _switching) return;
     if (_pendingFinish) {
@@ -507,7 +709,7 @@ class _AppShellState extends State<AppShell>
         status: 'playing',
         startedAt: DateTime.now().toUtc(),
         dailyDate: dailyDate,
-        origin: quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal',
+        origin: replay ? 'replay' : quick ? 'quick' : imported != null ? 'import' : dailyDate != null ? 'daily' : 'normal',
         practiceMode: dailyDate == null && practice,
       );
       undo.clear();
@@ -1289,6 +1491,12 @@ class _AppShellState extends State<AppShell>
           onSelected: (option) {
             if (option == 'quick') {
               unawaited(_quick());
+            } else if (option == 'variant') {
+              unawaited(_variant());
+            } else if (option == 'favorites') {
+              unawaited(_showFavorites());
+            } else if (option == 'guide') {
+              unawaited(_guide());
             } else {
               unawaited(_micro());
             }
@@ -1296,6 +1504,9 @@ class _AppShellState extends State<AppShell>
           itemBuilder: (context) => [
             PopupMenuItem(value: 'micro', child: Text('surface_mini'.tr)),
             PopupMenuItem(value: 'quick', child: Text('surface_quick'.tr)),
+            PopupMenuItem(value: 'variant', child: Text('surface_variant'.tr)),
+            PopupMenuItem(value: 'favorites', child: Text('surface_favorites'.tr)),
+            PopupMenuItem(value: 'guide', child: Text('surface_guide'.tr)),
           ],
         ),
       ],
@@ -1901,6 +2112,9 @@ class _AppShellState extends State<AppShell>
                           child: Text(
                             '$value',
                             style: TextStyle(
+                              fontFamily: switch (_numberFont) {
+                                'mono' => 'monospace', 'serif' => 'serif', _ => null,
+                              },
                               fontSize: ((side - 4) / 9 * .61)
                                   .clamp(16.0, 32.0),
                               fontWeight: invalid || game!.puzzle[i] != 0
@@ -2171,6 +2385,10 @@ class _AppShellState extends State<AppShell>
         (noteMode && game!.board[selected] != 0)) {
       return;
     }
+    if (_soundEnabled) {
+      unawaited(SystemSound.play(!noteMode && number != game!.solution[selected]
+        ? SystemSoundType.alert : SystemSoundType.click).catchError((Object _) {}));
+    }
     _snapshot(index: selected, value: number, note: noteMode);
     game!.recordAction({
       'type': noteMode ? 'note' : 'entry',
@@ -2317,7 +2535,7 @@ class _AppShellState extends State<AppShell>
       final cellHint = candidate?.value == active.solution[target]
           ? candidate
           : null;
-      final logicalHint = SudokuEngine.findHint(
+      final logicalHint = SudokuEngine.findExtendedHint(
         active.board,
         excluded: active.excluded,
       );
@@ -2688,7 +2906,8 @@ class _AppShellState extends State<AppShell>
   }
 
   Widget _history() {
-    final items = records.where((r) => matchesRecordFilter(r, _recordFilter)).toList();
+    final items = records.where((r) => matchesRecordFilter(r, _recordFilter) &&
+      withinRecordPeriod(r, _recordDays, _dailyNow)).toList();
     final winning = items.where((e) => e['won'] == true).toList();
     final wins = winning.length;
     final best = items
@@ -2714,6 +2933,7 @@ class _AppShellState extends State<AppShell>
               ('normal', 'surface_normal'.tr),
               ('quick', 'surface_quick_short'.tr),
               ('import', 'importCode'.tr),
+              ('replay', 'surface_replay_origin'.tr),
               ('practice', 'surface_practice'.tr),
               ('clean', 'surface_clean'.tr),
               ('noHint', 'surface_no_hint'.tr),
@@ -2724,6 +2944,14 @@ class _AppShellState extends State<AppShell>
             if (value != null) setState(() { _recordFilter = value; _historyLimit = 30; });
           },
         ),
+        const SizedBox(height: 12),
+        Wrap(spacing: 6, children: [
+          for (final period in [(0, 'surface_all_time'), (1, 'surface_today_period'),
+            (7, 'surface_7_days'), (30, 'surface_30_days')])
+            ChoiceChip(label: Text(period.$2.tr), selected: _recordDays == period.$1,
+              onSelected: (_) => setState(() { _recordDays = period.$1; _historyLimit = 30; })),
+        ]),
+        Text('${'surface_total_time'.tr}: ${_time(items.fold<int>(0, (n, r) => n + (r['seconds'] as int)))}'),
         const SizedBox(height: 17),
         Row(
           children: [
@@ -2853,11 +3081,13 @@ class _AppShellState extends State<AppShell>
                   '${DateTime.parse(e['date']).toLocal()}',
                   if (e['origin'] == 'quick') 'surface_quick_short'.tr,
                   if (e['origin'] == 'import') 'importCode'.tr,
+                  if (e['origin'] == 'replay') 'surface_replay_origin'.tr,
                   if (e['dailyDate'] != null) 'daily'.tr,
                   if (e['practiceMode'] == true) 'surface_practice'.tr,
                 ].join(' · ')),
                 trailing: Text('${'mistakes'.tr} ${e['mistakes']}'),
-                onTap: e['frames'] is List ? () => _replay(e) : null,
+                onTap: e['frames'] is List || _recordCode(e) != null
+                    ? () => _recordActions(e) : null,
               ),
             ),
         if (items.length > _historyLimit)
@@ -2895,6 +3125,7 @@ class _AppShellState extends State<AppShell>
       ('three', Icons.local_fire_department, 'surface_three'.tr),
       ('seven', Icons.auto_awesome, 'surface_seven'.tr),
       ('expert', Icons.workspace_premium, 'surface_expert'.tr),
+      ('monthComplete', Icons.calendar_month, 'surface_month_complete'.tr),
     ];
     return Card(
       child: Padding(
@@ -3237,6 +3468,20 @@ class _AppShellState extends State<AppShell>
           style: OutlinedButton.styleFrom(enableFeedback: false),
         ),
       ),
+      SwitchListTile(
+        secondary: const Icon(Icons.volume_up_outlined),
+        title: Text('surface_sound'.tr), value: _soundEnabled,
+        onChanged: (v) { setState(() => _soundEnabled = v); unawaited(_save()); },
+      ),
+      ListTile(title: Text('surface_font'.tr), subtitle: Wrap(spacing: 6, children: [
+        for (final font in [('default', 'surface_font_default'), ('mono', 'surface_font_mono'), ('serif', 'surface_font_serif')])
+          ChoiceChip(label: Text(font.$2.tr), selected: _numberFont == font.$1,
+            onSelected: (_) { setState(() => _numberFont = font.$1); unawaited(_save()); }),
+      ])),
+      ListTile(leading: const Icon(Icons.school_outlined), title: Text('surface_guide'.tr), onTap: _guide),
+      ListTile(leading: const Icon(Icons.bookmark_outline), title: Text('surface_favorites'.tr), onTap: _showFavorites),
+      ListTile(leading: const Icon(Icons.upload_file), title: Text('surface_backup_export'.tr), onTap: () => _backup(false)),
+      ListTile(leading: const Icon(Icons.download), title: Text('surface_backup_restore'.tr), onTap: () => _backup(true)),
       SwitchListTile(
         title: Text('autoNotesDesc'.tr),
         value: autoNotes,

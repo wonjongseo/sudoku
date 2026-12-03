@@ -1,4 +1,7 @@
 import Foundation
+#if os(iOS)
+import AppIntents
+#endif
 
 enum SurfaceStore {
     static let group = "group.com.dailygrid.dailySudoku"
@@ -86,3 +89,16 @@ enum SurfaceStore {
         return true
     }
 }
+
+#if os(iOS)
+@available(iOS 16.0, *)
+struct DailyPuzzleIntent: AppIntent {
+    static var title: LocalizedStringResource = "Today's Sudoku"
+    static var openAppWhenRun = true
+    func perform() async throws -> some IntentResult {
+        try SurfaceStore.enqueue(["route": "daily"])
+        return .result()
+    }
+}
+
+#endif

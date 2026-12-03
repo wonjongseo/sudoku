@@ -181,4 +181,49 @@ void main() {
     expect(await store.loadRecords(), hasLength(1));
   });
 
+  test('backup merge is atomic, idempotent and keeps local slot and settings', () async {
+    SharedPreferences.setMockInitialValues({});
+    final dir = await Directory.systemTemp.createTemp('sudoku-backup-');
+    final source = LocalStore(factory: databaseFactoryFfi, databasePath: '${dir.path}/source.db');
+    final target = LocalStore(factory: databaseFactoryFfi, databasePath: '${dir.path}/target.db');
+    addTearDown(() async {
+      await source.close(); await target.close(); await dir.delete(recursive: true);
+    });
+    final puzzle = SudokuEngine.generate(seed: 42, clues: 36);
+    GameState make(int seconds, String? day) => GameState(
+      puzzle: puzzle, solution: SudokuEngine.solveCopy(puzzle), board: puzzle,
+      notes: List.generate(81, (_) => <int>[]), difficulty: Difficulty.medium,
+      mistakes: 0, hints: 0, elapsedSeconds: seconds, logicScore: 45,
+      undoStack: [], redoStack: [], actionHistory: [], status: 'playing',
+      startedAt: DateTime.utc(2026, 11, 26, 0, 0, seconds), dailyDate: day,
+    );
+    await source.saveGame(make(10, null));
+    await source.saveGame(make(20, '2026-11-26'));
+    final finished = make(30, '2026-11-25')..status = 'complete';
+    await source.finishGame(finished, {
+      'date': '2026-11-25T12:00:00Z', 'dailyDate': '2026-11-25',
+      'won': true, 'difficulty': 'medium', 'seconds': 30, 'mistakes': 0, 'hints': 0,
+    });
+    await source.markMicroSolved('2026-11-26');
+    final favorite = 'SDK1:medium:${puzzle.join()}';
+    await source.saveSettings({'favorites': [favorite], 'theme': 'light'});
+    await target.saveGame(make(99, null));
+    await target.saveSettings({'theme': 'dark'});
+    final backup = await source.exportBackup();
+    final invalid = jsonDecode(backup) as Map<String, dynamic>;
+    invalid['favorites'] = ['invalid'];
+    await expectLater(target.mergeBackup(jsonEncode(invalid)), throwsFormatException);
+    expect(await target.loadRecords(), isEmpty);
+    expect((await target.loadSlots()).keys, ['normal']);
+    await target.mergeBackup(backup);
+    await target.mergeBackup(backup);
+    expect((await target.loadSlots())['normal']?.elapsedSeconds, 99);
+    expect((await target.loadSlots())['daily:2026-11-26']?.elapsedSeconds, 20);
+    expect(await target.loadRecords(), hasLength(1));
+    expect(await target.microSolved('2026-11-26'), isTrue);
+    final prefs = await target.loadSettings();
+    expect(prefs?['theme'], 'dark');
+    expect(prefs?['favorites'], [favorite]);
+  });
+
 }

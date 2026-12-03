@@ -1,11 +1,39 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../core/enums/difficulty.dart';
 import '../features/native_surfaces.dart';
 import '../sudoku/engine/sudoku_engine.dart';
 
+(Difficulty, List<int>, List<List<int>>, int)? _lessonExample(HintTechnique wanted) {
+  for (final level in Difficulty.values) {
+    for (var seed = 0; seed < 20; seed++) {
+      final board = SudokuDifficultyGenerator.generate(seed: seed, difficulty: level, freshAttempts: 0);
+      final removed = List.generate(81, (_) => <int>[]);
+      for (var i = 0; i < 810; i++) {
+        if (wanted == HintTechnique.swordfish && SudokuEngine.findSwordfish(
+            SudokuEngine.candidateGrid(board, removed)) != null) {
+          return (level, board, removed, i);
+        }
+        final hint = SudokuEngine.findExtendedHint(board, excluded: removed);
+        if (hint == null) break;
+        if (hint.technique == wanted) return (level, board, removed, i);
+        if (hint.isPlacement) {
+          board[hint.cells.single] = hint.value;
+        } else {
+          for (final e in hint.eliminations.entries) {
+            removed[e.key].addAll(e.value);
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
+
 class AcademyView extends StatefulWidget {
-  const AcademyView({super.key});
+  const AcademyView({super.key, this.initialDifficulty = Difficulty.easy});
+  final Difficulty initialDifficulty;
 
   @override
   State<AcademyView> createState() => _AcademyViewState();
@@ -17,10 +45,14 @@ class _AcademyViewState extends State<AcademyView> {
   late List<List<int>> excluded;
   SudokuHint? step;
   int count = 0;
+  HintTechnique? target;
+  bool notFound = false;
+  int? attemptedDigit;
 
   @override
   void initState() {
     super.initState();
+    difficulty = widget.initialDifficulty;
     _reset();
   }
 
@@ -31,7 +63,37 @@ class _AcademyViewState extends State<AcademyView> {
     );
     excluded = List.generate(81, (_) => <int>[]);
     count = 0;
-    step = SudokuEngine.findHint(board, excluded: excluded);
+    attemptedDigit = null;
+    step = SudokuEngine.findExtendedHint(board, excluded: excluded);
+  }
+
+  bool searching = false;
+
+  Future<void> _findExample() async {
+    final wanted = target;
+    if (wanted == null || searching) return;
+    setState(() { searching = true; notFound = false; });
+    try {
+      final result = await compute(_lessonExample, wanted);
+      if (!mounted) return;
+      setState(() {
+        if (result == null) {
+          notFound = true;
+        } else {
+          difficulty = result.$1;
+          board = result.$2;
+          excluded = result.$3;
+          count = result.$4;
+          step = wanted == HintTechnique.swordfish
+              ? SudokuEngine.findSwordfish(SudokuEngine.candidateGrid(board, excluded))
+              : SudokuEngine.findExtendedHint(board, excluded: excluded);
+        }
+      });
+    } catch (_) {
+      if (mounted) setState(() => notFound = true);
+    } finally {
+      if (mounted) setState(() => searching = false);
+    }
   }
 
   void _advance() {
@@ -46,7 +108,8 @@ class _AcademyViewState extends State<AcademyView> {
         }
       }
       count++;
-      step = SudokuEngine.findHint(board, excluded: excluded);
+      attemptedDigit = null;
+      step = SudokuEngine.findExtendedHint(board, excluded: excluded);
     });
   }
 
@@ -66,11 +129,22 @@ class _AcademyViewState extends State<AcademyView> {
           padding: const EdgeInsets.all(16),
           children: [
             Text('surface_academy_intro'.tr),
+            Text('${'surface_recommend'.tr}: ${widget.initialDifficulty.translationKey.tr}'),
+            DropdownButtonFormField<HintTechnique>(
+              decoration: InputDecoration(labelText: 'surface_technique'.tr),
+              items: [for (final technique in HintTechnique.values)
+                DropdownMenuItem(value: technique, child: Text(technique.name))],
+              onChanged: searching ? null : (v) => setState(() { target = v; notFound = false; }),
+            ),
+            if (searching) const LinearProgressIndicator(),
+            TextButton(onPressed: target == null || searching ? null : _findExample,
+              child: Text('surface_find_example'.tr)),
+            if (notFound) Text('surface_no_example'.tr),
             const SizedBox(height: 12),
             Wrap(spacing: 8, children: [
               for (final d in Difficulty.values)
                 ChoiceChip(label: Text(d.translationKey.tr), selected: difficulty == d,
-                  onSelected: (_) => setState(() { difficulty = d; _reset(); })),
+                  onSelected: searching ? null : (_) => setState(() { difficulty = d; _reset(); })),
             ]),
             const SizedBox(height: 12),
             Center(
@@ -106,11 +180,23 @@ class _AcademyViewState extends State<AcademyView> {
             Text('${'surface_step'.tr} ${count + 1}', style: Theme.of(context).textTheme.titleLarge),
             Text(message),
             if (hint != null && hint.isPlacement)
-              Text('R${hint.cells.single ~/ 9 + 1} C${hint.cells.single % 9 + 1} → ${hint.value}'),
+              Text('R${hint.cells.single ~/ 9 + 1} C${hint.cells.single % 9 + 1}'),
             if (hint != null && !hint.isPlacement)
               Text(hint.eliminations.entries.map((e) => 'R${e.key ~/ 9 + 1} C${e.key % 9 + 1}: −${e.value.join(',')}').join(' · ')),
             const SizedBox(height: 12),
-            FilledButton(onPressed: hint == null ? null : _advance,
+            if (hint != null && hint.isPlacement) ...[
+              Text('surface_try_digit'.tr),
+              Wrap(spacing: 4, children: [
+                for (var n = 1; n <= 9; n++)
+                  OutlinedButton(onPressed: searching ? null : () {
+                    if (n == hint.value) { _advance(); }
+                    else { setState(() => attemptedDigit = n); }
+                  }, child: Text('$n')),
+              ]),
+              if (attemptedDigit != null) Text('surface_mini_wrong'.tr,
+                style: TextStyle(color: scheme.error)),
+            ],
+            FilledButton(onPressed: hint == null || searching ? null : _advance,
               child: Text('surface_apply_step'.tr)),
             TextButton(onPressed: () => setState(_reset),
               child: Text('surface_restart_lesson'.tr)),

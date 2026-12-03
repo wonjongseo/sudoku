@@ -8,6 +8,9 @@ struct PuzzleEntry: TimelineEntry {
     let language: String
     let status: String
     let streak: Int
+    let normalCorrect: Int
+    let normalTotal: Int
+    let week: [Bool]
     let grid: String
     let done: Bool
 
@@ -19,6 +22,9 @@ struct PuzzleEntry: TimelineEntry {
             language: snapshot["language"] as? String ?? "system",
             status: fresh ? (snapshot["dailyStatus"] as? String ?? "") : "",
             streak: fresh ? (snapshot["streak"] as? Int ?? 0) : 0,
+            normalCorrect: fresh ? (snapshot["normalCorrect"] as? Int ?? 0) : 0,
+            normalTotal: fresh ? (snapshot["normalTotal"] as? Int ?? 0) : 0,
+            week: fresh ? (snapshot["weekCompleted"] as? [Bool] ?? []) : [],
             grid: SurfaceStore.quiz().grid,
             done: (fresh && snapshot["quizDone"] as? Bool == true) || SurfaceStore.isSolved(day))
     }
@@ -81,6 +87,17 @@ struct PuzzleWidgetView: View {
                 Text(label("native_app_name")).font(.headline)
                 Text(status).font(.caption)
                 Text(verbatim: "\(label("native_streak")): \(entry.streak)").font(.caption2)
+                if entry.normalTotal > 0 && family == .systemLarge {
+                    ProgressView(value: Double(max(0, min(entry.normalCorrect, entry.normalTotal))), total: Double(entry.normalTotal))
+                    Text("\(entry.normalCorrect)/\(entry.normalTotal)").font(.caption2)
+                }
+                if family == .systemLarge && entry.week.count == 7 {
+                    HStack(spacing: 5) {
+                        ForEach(0..<7, id: \.self) { i in
+                            Image(systemName: entry.week[i] ? "checkmark.circle.fill" : "circle")
+                        }
+                    }.font(.caption2)
+                }
                 if family == .systemMedium || family == .systemLarge {
                     HStack {
                         Link(label("native_daily"), destination: daily)
@@ -127,7 +144,6 @@ struct PuzzleWidgetView: View {
     }
 }
 
-@main
 struct SudokuWidget: Widget {
     var body: some WidgetConfiguration {
         StaticConfiguration(kind: "DailySudokuWidget", provider: PuzzleProvider()) { entry in
@@ -136,5 +152,28 @@ struct SudokuWidget: Widget {
         .configurationDisplayName("Daily Sudoku")
         .description("Daily challenge, streak and mini puzzle.")
         .supportedFamilies([.systemSmall, .systemMedium, .systemLarge, .accessoryCircular, .accessoryRectangular, .accessoryInline])
+    }
+}
+
+@available(iOSApplicationExtension 18.0, *)
+struct DailyControl: ControlWidget {
+    var body: some ControlWidgetConfiguration {
+        StaticControlConfiguration(kind: "DailySudokuControl") {
+            ControlWidgetButton(action: DailyPuzzleIntent()) {
+                Label("Daily puzzle", systemImage: "calendar")
+            }
+        }
+        .displayName("Daily puzzle")
+        .description("Daily challenge, streak and mini puzzle.")
+    }
+}
+
+@main
+struct SudokuWidgetBundle: WidgetBundle {
+    var body: some Widget {
+        SudokuWidget()
+        if #available(iOSApplicationExtension 18.0, *) {
+            DailyControl()
+        }
     }
 }
