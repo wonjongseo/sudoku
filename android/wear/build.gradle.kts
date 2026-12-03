@@ -46,4 +46,6 @@ android {
 
 dependencies {
     implementation("com.google.android.gms:play-services-wearable:19.0.0")
+    implementation("androidx.wear.tiles:tiles:1.6.0")
+    implementation("androidx.wear.protolayout:protolayout:1.4.0")
 }
