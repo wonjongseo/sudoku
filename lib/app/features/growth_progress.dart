@@ -5,7 +5,7 @@ class GrowthProgress {
   GrowthProgress(List<Map<String, dynamic>> records, DateTime now)
       : today = dailyUtcDate(now),
         wins = records.where((r) => r['won'] == true &&
-            r['origin'] != 'quick' && r['origin'] != 'import' &&
+            r['origin'] != 'quick' && r['origin'] != 'import' && r['origin'] != 'replay' &&
             r['practiceMode'] != true).toList(),
         dailyDates = dailyWins(records).where((key) {
           final parsed = DateTime.tryParse('${key}T00:00:00Z');
@@ -40,7 +40,19 @@ class GrowthProgress {
     return best;
   }
 
+  bool get completedMonth {
+    for (final key in dailyDates) {
+      if (!key.endsWith('-01')) continue;
+      final start = DateTime.parse('${key}T00:00:00Z');
+      final days = DateTime.utc(start.year, start.month + 1, 0).day;
+      if (List.generate(days, (i) => utcDay(start.add(Duration(days: i))))
+          .every(dailyDates.contains)) return true;
+    }
+    return false;
+  }
+
   Set<String> get achievements => {
+    if (completedMonth) 'monthComplete',
     if (wins.isNotEmpty) 'first',
     if (wins.any((r) => r['mistakes'] == 0)) 'clean',
     if (wins.any((r) => r['hints'] == 0)) 'noHint',
@@ -52,11 +64,12 @@ class GrowthProgress {
 
 bool matchesRecordFilter(Map<String, dynamic> record, String filter) {
   return switch (filter) {
-    'classic' => record['origin'] != 'quick',
+    'classic' => record['origin'] != 'quick' && record['origin'] != 'replay',
     'daily' => record['dailyDate'] is String,
-    'normal' => record['dailyDate'] == null && record['origin'] != 'quick' && record['origin'] != 'import',
+    'normal' => record['dailyDate'] == null && record['origin'] != 'quick' && record['origin'] != 'import' && record['origin'] != 'replay',
     'quick' => record['origin'] == 'quick',
     'import' => record['origin'] == 'import',
+    'replay' => record['origin'] == 'replay',
     'practice' => record['practiceMode'] == true,
     'clean' => record['won'] == true && record['mistakes'] == 0,
     'noHint' => record['won'] == true && record['hints'] == 0,
