@@ -83,10 +83,10 @@ import StoreKit
             Task { @MainActor in
               let latest = await StoreKit.Transaction.latest(for: "com.dailygrid.sudoku.remove_ads")
               if case .verified(let transaction)? = latest {
-                result(transaction.revocationDate == nil && !transaction.isUpgraded)
-              } else { result(nil) }
+                result(transaction.revocationDate == nil && !transaction.isUpgraded ? 1 : 0)
+              } else { result(-1) }
             }
-          } else { result(nil) }
+          } else { result(-2) }
         case "gameSound":
           guard let event = call.arguments as? String else { result(false); return }
           result(self.gameAudio.play(event))
@@ -99,6 +99,28 @@ import StoreKit
           }
           DispatchQueue.main.async {
             UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+          }
+        case "icloudRead":
+          DispatchQueue.global(qos: .utility).async {
+            do {
+              let items = try CloudBackup.read()
+              DispatchQueue.main.async { result(items.map { FlutterStandardTypedData(bytes: $0) }) }
+            } catch {
+              DispatchQueue.main.async { result(FlutterError(code: "icloud", message: "iCloud backup unavailable", details: nil)) }
+            }
+          }
+        case "icloudWrite":
+          guard let bytes = (call.arguments as? FlutterStandardTypedData)?.data,
+                bytes.count <= CloudBackup.limit else {
+            result(FlutterError(code: "icloud", message: "Invalid backup", details: nil)); return
+          }
+          DispatchQueue.global(qos: .utility).async {
+            do {
+              try CloudBackup.write(bytes)
+              DispatchQueue.main.async { result(true) }
+            } catch {
+              DispatchQueue.main.async { result(FlutterError(code: "icloud", message: "iCloud backup unavailable", details: nil)) }
+            }
           }
         case "pickBackup":
           DispatchQueue.main.async { [weak self, weak controller] in
@@ -371,5 +393,75 @@ private final class SudokuLiveCoordinator {
             _ = try? Activity.request(attributes: SudokuActivityAttributes(sessionID: session),
                 content: content, pushType: nil)
         }
+    }
+}
+
+private enum CloudBackup {
+    static let limit = 16 * 1024 * 1024
+    static let folderName = "SudokuSync"
+    static func folder() throws -> URL {
+        guard let root = FileManager.default.url(forUbiquityContainerIdentifier: "iCloud.com.dailygrid.dailySudoku") else {
+            throw NSError(domain: "SudokuCloud", code: 1)
+        }
+        let folder = root.appendingPathComponent("Documents", isDirectory: true).appendingPathComponent(folderName, isDirectory: true)
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        return folder
+    }
+    // Per-install snapshots, not a last-writer-wins database. Only this
+    // install's file is replaced; other devices' backups remain untouched.
+    static func filename() -> String {
+        let key = "sudoku.cloud.install"
+        if let existing = UserDefaults.standard.string(forKey: key), UUID(uuidString: existing) != nil {
+            return existing + ".json"
+        }
+        let id = UUID().uuidString
+        UserDefaults.standard.set(id, forKey: key)
+        return id + ".json"
+    }
+    static func read() throws -> [Data] {
+        let dir = try folder()
+        let keys: Set<URLResourceKey> = [.fileSizeKey, .isUbiquitousItemKey, .ubiquitousItemDownloadingStatusKey, .isRegularFileKey]
+        let own = filename()
+        let urls = try FileManager.default.contentsOfDirectory(at: dir, includingPropertiesForKeys: Array(keys), options: [.skipsHiddenFiles])
+        let snapshots = urls.filter { $0.lastPathComponent != own && $0.pathExtension == "json" && UUID(uuidString: $0.deletingPathExtension().lastPathComponent) != nil }
+        guard snapshots.count <= 20 else { throw NSError(domain: "SudokuCloud", code: 2) }
+        var result: [Data] = [], total = 0
+        for url in snapshots {
+            let values = try url.resourceValues(forKeys: keys)
+            if values.isUbiquitousItem == true && values.ubiquitousItemDownloadingStatus != .current && values.ubiquitousItemDownloadingStatus != .downloaded {
+                try FileManager.default.startDownloadingUbiquitousItem(at: url)
+                throw NSError(domain: "SudokuCloud", code: 3)
+            }
+            guard values.isRegularFile == true, (values.fileSize ?? limit + 1) <= limit else {
+                throw NSError(domain: "SudokuCloud", code: 4)
+            }
+            var error: NSError?, inner: Error?, bytes: Data?
+            NSFileCoordinator(filePresenter: nil).coordinate(readingItemAt: url, options: .withoutChanges, error: &error) { coordinated in
+                do {
+                    let handle = try FileHandle(forReadingFrom: coordinated)
+                    defer { handle.closeFile() }
+                    let data = handle.readData(ofLength: limit + 1)
+                    guard data.count <= limit else { throw NSError(domain: "SudokuCloud", code: 4) }
+                    bytes = data
+                } catch { inner = error }
+            }
+            if let error = error { throw error }
+            if let inner = inner { throw inner }
+            guard let data = bytes else { throw NSError(domain: "SudokuCloud", code: 4) }
+            total += data.count
+            guard total <= 32 * 1024 * 1024 else { throw NSError(domain: "SudokuCloud", code: 5) }
+            result.append(data)
+        }
+        return result
+    }
+    static func write(_ data: Data) throws {
+        guard data.count <= limit else { throw NSError(domain: "SudokuCloud", code: 4) }
+        let url = try folder().appendingPathComponent(filename())
+        var error: NSError?, inner: Error?
+        NSFileCoordinator(filePresenter: nil).coordinate(writingItemAt: url, options: .forReplacing, error: &error) { target in
+            do { try data.write(to: target, options: .atomic) } catch { inner = error }
+        }
+        if let error = error { throw error }
+        if let inner = inner { throw inner }
     }
 }
