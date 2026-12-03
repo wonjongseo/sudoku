@@ -1,4 +1,6 @@
 import 'dart:async';
+import 'dart:convert';
+import 'dart:typed_data';
 import 'dart:math' as math;
 import 'dart:ui' as ui;
 import 'package:flutter/foundation.dart' show compute;
@@ -244,6 +246,7 @@ class _AppShellState extends State<AppShell>
       }
       records = await store.loadRecords();
       final prefs = await Get.find<LocalStore>().loadSettings();
+      _guideSeen = prefs != null && prefs['guideSeen'] != false;
       if (prefs != null) {
         final mode = prefs['theme'] as String? ?? 'system';
         selectedTheme = ThemeMode.values.firstWhere(
@@ -264,7 +267,7 @@ class _AppShellState extends State<AppShell>
         _soundEnabled = prefs['soundEnabled'] == true;
         _numberFont = const ['default', 'mono', 'serif'].contains(prefs['numberFont'])
             ? prefs['numberFont'] as String : 'default';
-        _guideSeen = prefs['guideSeen'] == true;
+        _guideSeen = prefs['guideSeen'] != false;
         _favorites..clear()..addAll((prefs['favorites'] as List? ?? const []).whereType<String>());
         _reminderMinutes = prefs['reminderMinutes'] as int?;
         _weeklyGoal = (prefs['weeklyGoal'] as int? ?? 3).clamp(1, 7);
@@ -327,12 +330,18 @@ class _AppShellState extends State<AppShell>
     if (!mounted || loading || _loadError != null) return;
     final today = utcDay(_dailyToday);
     final quiz = MicroPuzzle.forDay(_dailyToday);
+    final normal = _slots['normal'];
+    final correct = normal == null ? 0 : List.generate(81, (i) => i)
+        .where((i) => normal.puzzle[i] == 0 && normal.board[i] == normal.solution[i]).length;
+    final total = normal?.puzzle.where((n) => n == 0).length ?? 0;
     try {
     await _surface.publish({
       'schemaVersion': 1,
       'language': language,
       'day': today,
       'normalFilled': _slots['normal']?.board.where((n) => n != 0).length ?? 0,
+      'normalCorrect': correct,
+      'normalTotal': total,
       'weekCompleted': [for (var i = 6; i >= 0; i--) dailyWins(records).contains(utcDay(_dailyToday.subtract(Duration(days: i))))],
       'dailyStatus': _dayStatus(_dailyToday, dailyOutcomes(records)).name,
       'streak': dailyStreak(records, now: _dailyNow),
@@ -444,6 +453,49 @@ class _AppShellState extends State<AppShell>
       await _newGame(parsed.$2, imported: parsed.$1, replay: true);
     } catch (_) {
       if (mounted) Get.snackbar('appTitle'.tr, 'invalidCode'.tr);
+    }
+  }
+
+  Future<void> _backup(bool restore) async {
+    if (_busy) return;
+    _modal = true;
+    try {
+      if (!await _save() || !mounted) return;
+      if (restore) {
+        final confirmed = await showDialog<bool>(
+          context: context,
+          builder: (ctx) => AlertDialog(
+            title: Text('surface_backup_restore'.tr),
+            content: Text('surface_backup_merge'.tr),
+            actions: [
+              TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text('cancel'.tr)),
+              FilledButton(onPressed: () => Navigator.pop(ctx, true), child: Text('apply'.tr)),
+            ],
+          ),
+        );
+        if (confirmed != true || !mounted) return;
+        const channel = MethodChannel('daily_sudoku/surface');
+        final data = await channel.invokeMethod<Uint8List>('pickBackup');
+        if (data == null || !mounted) return;
+        await store.mergeBackup(utf8.decode(data));
+        if (!mounted) return;
+        await _restore();
+        if (mounted) Get.snackbar('appTitle'.tr, 'surface_backup_done'.tr);
+      } else {
+        final text = await store.exportBackup();
+        if (!mounted) return;
+        final box = context.findRenderObject() as RenderBox?;
+        await SharePlus.instance.share(ShareParams(
+          files: [XFile.fromData(Uint8List.fromList(utf8.encode(text)),
+              mimeType: 'application/json', name: 'daily-sudoku-backup.json')],
+          fileNameOverrides: const ['daily-sudoku-backup.json'],
+          sharePositionOrigin: box == null ? null : box.localToGlobal(Offset.zero) & box.size,
+        ));
+      }
+    } catch (_) {
+      if (mounted) Get.snackbar('appTitle'.tr, 'surface_backup_failed'.tr);
+    } finally {
+      _modal = false;
     }
   }
 
@@ -3428,6 +3480,8 @@ class _AppShellState extends State<AppShell>
       ])),
       ListTile(leading: const Icon(Icons.school_outlined), title: Text('surface_guide'.tr), onTap: _guide),
       ListTile(leading: const Icon(Icons.bookmark_outline), title: Text('surface_favorites'.tr), onTap: _showFavorites),
+      ListTile(leading: const Icon(Icons.upload_file), title: Text('surface_backup_export'.tr), onTap: () => _backup(false)),
+      ListTile(leading: const Icon(Icons.download), title: Text('surface_backup_restore'.tr), onTap: () => _backup(true)),
       SwitchListTile(
         title: Text('autoNotesDesc'.tr),
         value: autoNotes,
