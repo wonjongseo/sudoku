@@ -25,6 +25,23 @@ class MainActivity : FlutterActivity() {
                     if (data == null) result.error("invalid", "Invalid snapshot", null)
                     else { NativeSurfaces.publish(this, data); result.success(null) }
                 }
+                "openSupportEmail" -> {
+                    val raw = call.arguments as? String
+                    val uri = raw?.let { Uri.parse(it) }
+                    if (uri == null || uri.scheme != "mailto" ||
+                        uri.schemeSpecificPart.substringBefore('?') != "visionwill3322@gmail.com") {
+                        result.success(false)
+                    } else {
+                        try {
+                            startActivity(Intent(Intent.ACTION_SENDTO, uri))
+                            result.success(true)
+                        } catch (_: android.content.ActivityNotFoundException) {
+                            result.success(false)
+                        } catch (_: SecurityException) {
+                            result.success(false)
+                        }
+                    }
+                }
                 "takeAction" -> result.success(NativeSurfaces.take(this))
                 "setReminder" -> {
                     val minutes = call.arguments as? Int
