@@ -208,6 +208,8 @@
             <string>3qcr597p9d.skadnetwork</string>
         </dict>
     </array>
+    <key>NSSupportsLiveActivities</key>
+    <true/>
     <key>NSCameraUsageDescription</key>
     <string>Scan Sudoku puzzle QR codes. Camera images are not stored.</string>
 	<key>CFBundleDevelopmentRegion</key>
