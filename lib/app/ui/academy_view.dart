@@ -1,8 +1,31 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/foundation.dart';
 import 'package:get/get.dart';
 import '../core/enums/difficulty.dart';
 import '../features/native_surfaces.dart';
 import '../sudoku/engine/sudoku_engine.dart';
+
+(Difficulty, List<int>, List<List<int>>, int)? _lessonExample(HintTechnique wanted) {
+  for (final level in Difficulty.values) {
+    for (var seed = 0; seed < 20; seed++) {
+      final board = SudokuDifficultyGenerator.generate(seed: seed, difficulty: level, freshAttempts: 0);
+      final removed = List.generate(81, (_) => <int>[]);
+      for (var i = 0; i < 810; i++) {
+        final hint = SudokuEngine.findHint(board, excluded: removed);
+        if (hint == null) break;
+        if (hint.technique == wanted) return (level, board, removed, i);
+        if (hint.isPlacement) {
+          board[hint.cells.single] = hint.value;
+        } else {
+          for (final e in hint.eliminations.entries) {
+            removed[e.key].addAll(e.value);
+          }
+        }
+      }
+    }
+  }
+  return null;
+}
 
 class AcademyView extends StatefulWidget {
   const AcademyView({super.key, this.initialDifficulty = Difficulty.easy});
@@ -38,40 +61,31 @@ class _AcademyViewState extends State<AcademyView> {
     step = SudokuEngine.findHint(board, excluded: excluded);
   }
 
-  void _findExample() {
+  bool searching = false;
+
+  Future<void> _findExample() async {
     final wanted = target;
-    if (wanted == null) return;
-    for (final level in Difficulty.values) {
-      for (var seed = 0; seed < 20; seed++) {
-        final candidate = SudokuDifficultyGenerator.generate(
-          seed: seed, difficulty: level, freshAttempts: 0,
-        );
-        final removed = List.generate(81, (_) => <int>[]);
-        for (var i = 0; i < 810; i++) {
-          final hint = SudokuEngine.findHint(candidate, excluded: removed);
-          if (hint == null) break;
-          if (hint.technique == wanted) {
-            setState(() {
-              difficulty = level;
-              board = candidate;
-              excluded = removed;
-              count = i;
-              step = hint;
-              notFound = false;
-            });
-            return;
-          }
-          if (hint.isPlacement) {
-            candidate[hint.cells.single] = hint.value;
-          } else {
-            for (final e in hint.eliminations.entries) {
-              removed[e.key].addAll(e.value);
-            }
-          }
+    if (wanted == null || searching) return;
+    setState(() { searching = true; notFound = false; });
+    try {
+      final result = await compute(_lessonExample, wanted);
+      if (!mounted) return;
+      setState(() {
+        if (result == null) {
+          notFound = true;
+        } else {
+          difficulty = result.$1;
+          board = result.$2;
+          excluded = result.$3;
+          count = result.$4;
+          step = SudokuEngine.findHint(board, excluded: excluded);
         }
-      }
+      });
+    } catch (_) {
+      if (mounted) setState(() => notFound = true);
+    } finally {
+      if (mounted) setState(() => searching = false);
     }
-    setState(() => notFound = true);
   }
 
   void _advance() {
@@ -111,9 +125,10 @@ class _AcademyViewState extends State<AcademyView> {
               decoration: InputDecoration(labelText: 'surface_technique'.tr),
               items: [for (final technique in HintTechnique.values)
                 DropdownMenuItem(value: technique, child: Text(technique.name))],
-              onChanged: (v) => setState(() { target = v; notFound = false; }),
+              onChanged: searching ? null : (v) => setState(() { target = v; notFound = false; }),
             ),
-            TextButton(onPressed: target == null ? null : _findExample,
+            if (searching) const LinearProgressIndicator(),
+            TextButton(onPressed: target == null || searching ? null : _findExample,
               child: Text('surface_find_example'.tr)),
             if (notFound) Text('surface_no_example'.tr),
             const SizedBox(height: 12),
