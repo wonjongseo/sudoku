@@ -5,6 +5,7 @@ import AppIntents
 import WatchConnectivity
 import UserNotifications
 import AVFoundation
+import ActivityKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
@@ -44,6 +45,9 @@ import AVFoundation
               DailyReminder.refresh()
             }
             if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+            if #available(iOS 16.2, *) {
+                Task { @MainActor in await SudokuLiveCoordinator.shared.publish(snapshot) }
+            }
             result(nil)
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
@@ -288,5 +292,49 @@ private final class GameAudio {
         data.append(Data("data".utf8)); append(UInt32(samples.count), to: &data)
         data.append(samples)
         return data
+    }
+}
+
+@available(iOS 16.2, *)
+@MainActor
+private final class SudokuLiveCoordinator {
+    static let shared = SudokuLiveCoordinator()
+    private var processing = false
+    private var latest: [String: Any]?
+
+    func publish(_ snapshot: [String: Any]) async {
+        latest = snapshot
+        if processing { return }
+        processing = true
+        defer { processing = false }
+        while let current = latest {
+            latest = nil
+            await apply(current)
+        }
+    }
+
+    private func apply(_ snapshot: [String: Any]) async {
+        let activities = Activity<SudokuActivityAttributes>.activities
+        let session = snapshot["normalSession"] as? String ?? ""
+        let total = snapshot["normalTotal"] as? Int ?? 0
+        let enabled = snapshot["liveEnabled"] as? Bool == true &&
+            snapshot["normal"] as? Bool == true && !session.isEmpty && total > 0 &&
+            ActivityAuthorizationInfo().areActivitiesEnabled
+        guard enabled else {
+            for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        let correct = max(0, min(total, snapshot["normalCorrect"] as? Int ?? 0))
+        let state = SudokuActivityAttributes.ContentState(correct: correct, total: total)
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(1800))
+        for activity in activities where activity.attributes.sessionID != session {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        if let current = activities.first(where: { $0.attributes.sessionID == session }) {
+            if current.content.state != state { await current.update(content) }
+        } else if UIApplication.shared.applicationState == .active {
+            _ = try? Activity.request(attributes: SudokuActivityAttributes(sessionID: session),
+                content: content, pushType: nil)
+        }
     }
 }
