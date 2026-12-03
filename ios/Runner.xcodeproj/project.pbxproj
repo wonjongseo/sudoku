@@ -33,6 +33,7 @@
 		8548BA7D5E5B41BF83E7ACF8 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9D001BDA081B4025B862F66A /* InfoPlist.strings */; };
 		1CEF029A8C9748D5B1B06918 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9D001BDA081B4025B862F66A /* InfoPlist.strings */; };
 		F9817B66359243939AA7EA74 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD1B58696E6F4FCEB1BC2269 /* AppShortcuts.strings */; };
+		F16A00000000000000000001 = { isa = PBXBuildFile; fileRef = CC63E3714E88220791AB352E; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -45,6 +46,7 @@
 		};
 		94FB3E1436745D50AB47B120 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = 7FF29BF3891682EE3759FD98; remoteInfo = SudokuWidget; };
 		4FF7EA395B325A5C885CDDF1 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = 38034383BA238753FD3C86A0; remoteInfo = SudokuShare; };
+		F16A00000000000000000002 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = DB9F01EF9BD6DEDC954DAB3B; remoteInfo = SudokuWatch; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -59,6 +61,7 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		5FC41A49F45A505C523CE217 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (7E0A3B5EE7699656994B632E, B6B518725E4736ECA3B69F26,); name = "Embed Native Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		F16A00000000000000000003 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (F16A00000000000000000001,); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -272,6 +275,7 @@
 			buildConfigurationList = 97C147051CF9000F007C117D /* Build configuration list for PBXNativeTarget "Runner" */;
 			buildPhases = (
 				5FC41A49F45A505C523CE217,
+				F16A00000000000000000003,
 				4239D6A69173EF0D570FD7B6 /* [CP] Check Pods Manifest.lock */,
 				9740EEB61CF901F6004384FC /* Run Script */,
 				97C146EA1CF9000F007C117D /* Sources */,
@@ -287,6 +291,7 @@
 			dependencies = (
 				C4455D38EF08289D114B26BB,
 				D357912C7B179BBFA3233288,
+				F16A00000000000000000004,
 			);
 			name = Runner;
 			productName = Runner;
@@ -517,6 +522,7 @@
 		};
 		C4455D38EF08289D114B26BB = { isa = PBXTargetDependency; target = 7FF29BF3891682EE3759FD98; targetProxy = 94FB3E1436745D50AB47B120; };
 		D357912C7B179BBFA3233288 = { isa = PBXTargetDependency; target = 38034383BA238753FD3C86A0; targetProxy = 4FF7EA395B325A5C885CDDF1; };
+		F16A00000000000000000004 = { isa = PBXTargetDependency; target = DB9F01EF9BD6DEDC954DAB3B; targetProxy = F16A00000000000000000002; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
