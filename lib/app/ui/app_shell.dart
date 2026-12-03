@@ -472,6 +472,30 @@ class _AppShellState extends State<AppShell>
     await _newGame(difficulty,seed:personalSeed(_dailyToday,seasonal),challengeOrigin:origin);
   }
 
+  Future<void> _icloudSync() async {
+    if(_busy||kIsWeb||defaultTargetPlatform!=TargetPlatform.iOS)return;
+    _modal=true;
+    try {
+      final confirmed=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+        title:Text('surface_icloud_sync'.tr),content:Text('surface_icloud_help'.tr),
+        actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text('cancel'.tr)),
+          FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text('apply'.tr))]));
+      if(confirmed!=true||!mounted||!await _save())return;
+      const channel=MethodChannel('daily_sudoku/surface');
+      final snapshots=await channel.invokeListMethod<Uint8List>('icloudRead');
+      if(snapshots==null)throw StateError('iCloud unavailable');
+      for(final data in snapshots){await store.mergeBackup(utf8.decode(data));}
+      if(!mounted)return;
+      await _restore();
+      final text=await store.exportBackup();
+      if(await channel.invokeMethod<bool>('icloudWrite',Uint8List.fromList(utf8.encode(text)))!=true){
+        throw StateError('iCloud write failed');
+      }
+      if(mounted)Get.snackbar('appTitle'.tr,'surface_backup_done'.tr);
+    }catch(_){if(mounted)Get.snackbar('appTitle'.tr,'surface_icloud_unavailable'.tr);}
+    finally{_modal=false;}
+  }
+
   Future<void> _themeLibrary() async {
     if(_busy)return;
     _modal=true;
@@ -1252,9 +1276,8 @@ class _AppShellState extends State<AppShell>
       onPopInvokedWithResult: (didPop, result) {
         if (!didPop) _returnToDifficulty();
       },
-      child: game!.status == 'over' || game!.status == 'complete'
-          ? _result()
-          : _gameView(),
+      child: DisplayFeatureSubScreen(anchorPoint:Offset.zero,
+        child: game!.status == 'over' || game!.status == 'complete' ? _result() : _gameView()),
     );
   }
 
@@ -1262,13 +1285,13 @@ class _AppShellState extends State<AppShell>
     return LayoutBuilder(
       builder: (context, bounds) {
         final wide = bounds.maxWidth >= 700;
-        final width = bounds.maxWidth.clamp(0.0, 1040.0);
+        final width = bounds.maxWidth.clamp(0.0, 1360.0).toDouble();
         // Preserve landscape controls; let the portrait board nearly fill
         // the safe screen width without reducing the other controls' margins.
-        final side = (wide ? (width - 48) * .53 : width - 8).clamp(
+        final side = (wide ? (width - 48) * .60 : width - 8).clamp(
           0.0,
-          wide ? 500.0 : 560.0,
-        );
+          wide ? 710.0 : 650.0,
+        ).toDouble();
         Widget inset(Widget child) => wide
             ? child
             : Padding(
@@ -1309,7 +1332,7 @@ class _AppShellState extends State<AppShell>
               12,
             ),
             child: ConstrainedBox(
-              constraints: BoxConstraints(maxWidth: wide ? 1012 : 560),
+              constraints: BoxConstraints(maxWidth: wide ? 1332 : 650),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -3698,6 +3721,7 @@ class _AppShellState extends State<AppShell>
       ListTile(leading: const Icon(Icons.bookmark_outline), title: Text('surface_favorites'.tr), onTap: _showFavorites),
       ListTile(leading: const Icon(Icons.upload_file), title: Text('surface_backup_export'.tr), onTap: () => _backup(false)),
       ListTile(leading: const Icon(Icons.download), title: Text('surface_backup_restore'.tr), onTap: () => _backup(true)),
+      if(!kIsWeb&&defaultTargetPlatform==TargetPlatform.iOS) ListTile(leading:const Icon(Icons.cloud_sync_outlined),title:Text('surface_icloud_sync'.tr),onTap:_icloudSync),
       SwitchListTile(
         title: Text('autoNotesDesc'.tr),
         value: autoNotes,
