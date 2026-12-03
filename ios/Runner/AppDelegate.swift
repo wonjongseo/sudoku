@@ -45,6 +45,16 @@ import UserNotifications
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
           }
+        case "openSupportEmail":
+          guard let raw = call.arguments as? String,
+                let url = URL(string: raw), url.scheme == "mailto",
+                let parts = URLComponents(url: url, resolvingAgainstBaseURL: false),
+                parts.path == "visionwill3322@gmail.com" else {
+            result(false); return
+          }
+          DispatchQueue.main.async {
+            UIApplication.shared.open(url, options: [:]) { opened in result(opened) }
+          }
         case "takeAction":
           result(SurfaceStore.take())
         case "setReminder":
