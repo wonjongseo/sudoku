@@ -58,10 +58,80 @@ final class ShareViewController: UIViewController {
                 if let code = qr.results?.compactMap({ $0.payloadStringValue }).first(where: { $0.hasPrefix("SDK1:") }) {
                     self.review(code)
                 } else {
-                    self.review(text.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
+                    self.review(self.gridCandidate(thumbnail, observations: text.results ?? []) ?? text.results?.compactMap { $0.topCandidates(1).first?.string }.joined(separator: "\n"))
                 }
             }
         } else { review(nil) }
+    }
+
+    private func lines(_ counts: [Int], across: Int) -> [Int]? {
+        var peaks: [Int] = [], i = 0
+        let cutoff = Double(across) * 0.36
+        while i < counts.count {
+            if Double(counts[i]) < cutoff { i += 1; continue }
+            let start = i
+            while i < counts.count && Double(counts[i]) >= cutoff { i += 1 }
+            peaks.append((start + i - 1) / 2)
+        }
+        guard (10...80).contains(peaks.count) else { return nil }
+        var best: [Int]?, bestError = Double.greatestFiniteMagnitude
+        for a in 0..<(peaks.count - 9) {
+            for b in (a+9)..<peaks.count {
+                let spacing = Double(peaks[b]-peaks[a])/9
+                if spacing < 12 || spacing*9 < Double(counts.count)*0.35 { continue }
+                var candidate: [Int] = [], error = 0.0
+                for n in 0...9 {
+                    let target = Double(peaks[a])+Double(n)*spacing
+                    guard let closest = peaks.min(by: { abs(Double($0)-target) < abs(Double($1)-target) }) else { break }
+                    let delta = abs(Double(closest)-target)/spacing
+                    if delta > 0.13 || (candidate.last.map { closest <= $0 } ?? false) { break }
+                    candidate.append(closest); error += delta
+                }
+                if candidate.count == 10 && error < bestError { best = candidate; bestError = error }
+            }
+        }
+        return best
+    }
+
+    private func gridCandidate(_ image: CGImage, observations: [VNRecognizedTextObservation]) -> String? {
+        let w = image.width, h = image.height
+        guard w > 0, h > 0, w <= 2048, h <= 2048 else { return nil }
+        var pixels = [UInt8](repeating: 255, count: w*h)
+        let drew = pixels.withUnsafeMutableBytes { bytes -> Bool in
+            guard let context = CGContext(data: bytes.baseAddress, width: w, height: h, bitsPerComponent: 8,
+                  bytesPerRow: w, space: CGColorSpaceCreateDeviceGray(), bitmapInfo: CGImageAlphaInfo.none.rawValue) else { return false }
+            context.setFillColor(gray: 1, alpha: 1)
+            context.fill(CGRect(x: 0, y: 0, width: w, height: h))
+            context.draw(image, in: CGRect(x: 0, y: 0, width: w, height: h))
+            return true
+        }
+        guard drew else { return nil }
+        var rows = [Int](repeating: 0, count: h), cols = [Int](repeating: 0, count: w)
+        for y in 0..<h { for x in 0..<w where pixels[y*w+x] < 115 { rows[y]+=1; cols[x]+=1 } }
+        guard let ys = lines(rows, across: w), let xs = lines(cols, across: h) else { return nil }
+        let dx = Double(xs[9]-xs[0])/9, dy = Double(ys[9]-ys[0])/9
+        guard (0.75...1.33).contains(dx/dy) else { return nil }
+        var cells = [Int](repeating: 0, count: 81), conflicts = Set<Int>()
+        for observation in observations {
+            guard let candidate = observation.topCandidates(1).first else { continue }
+            let string = candidate.string
+            for i in string.indices {
+                let next = string.index(after: i)
+                guard let digit = string[i].wholeNumberValue, (1...9).contains(digit),
+                      let rect = try? candidate.boundingBox(for: i..<next) else { continue }
+                let b = rect.boundingBox
+                let x = Double(b.midX)*Double(w), y = (1-Double(b.midY))*Double(h)
+                let height = Double(b.height)*Double(h), width = Double(b.width)*Double(w)
+                guard height >= dy*0.28, height <= dy*0.90, width <= dx*0.90,
+                      let c = (0..<9).first(where: { x > Double(xs[$0]) && x < Double(xs[$0+1]) }),
+                      let r = (0..<9).first(where: { y > Double(ys[$0]) && y < Double(ys[$0+1]) }) else { continue }
+                let target = r*9+c
+                if cells[target] != 0 && cells[target] != digit { conflicts.insert(target) }
+                cells[target] = digit
+            }
+        }
+        for j in conflicts { cells[j] = 0 }
+        return "GRID1:" + cells.map(String.init).joined()
     }
 
     private func review(_ value: String?) {

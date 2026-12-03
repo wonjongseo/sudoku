@@ -4,12 +4,15 @@ import WidgetKit
 import AppIntents
 import WatchConnectivity
 import UserNotifications
+import AVFoundation
+import ActivityKit
 
 @main
 @objc class AppDelegate: FlutterAppDelegate {
   private let watchReceiver = WatchReceiver()
   private var surfaceChannel: FlutterMethodChannel?
   private var backupPicker: BackupPicker?
+  private let gameAudio = GameAudio()
 
   override func application(
     _ application: UIApplication,
@@ -42,10 +45,16 @@ import UserNotifications
               DailyReminder.refresh()
             }
             if #available(iOS 14.0, *) { WidgetCenter.shared.reloadAllTimelines() }
+            if #available(iOS 16.2, *) {
+                Task { @MainActor in await SudokuLiveCoordinator.shared.publish(snapshot) }
+            }
             result(nil)
           } catch {
             result(FlutterError(code: "surface", message: error.localizedDescription, details: nil))
           }
+        case "gameSound":
+          guard let event = call.arguments as? String else { result(false); return }
+          result(self.gameAudio.play(event))
         case "openSupportEmail":
           guard let raw = call.arguments as? String,
                 let url = URL(string: raw), url.scheme == "mailto",
@@ -233,6 +242,99 @@ enum DailyReminder {
                 let request = UNNotificationRequest(identifier: prefix + String(offset), content: content, trigger: trigger)
                 center.add(request)
             }
+        }
+    }
+}
+
+private final class GameAudio {
+    private var player: AVAudioPlayer?
+    private var cache: [String: Data] = [:]
+    private let notes: [String: [(Double, Double)]] = [
+        "note": [(440, 0.055)], "correct": [(660, 0.08), (880, 0.08)],
+        "wrong": [(240, 0.12)], "win": [(523.25, 0.11), (659.25, 0.11), (783.99, 0.20)],
+        "lose": [(392, 0.12), (294, 0.20)]
+    ]
+
+    func play(_ event: String) -> Bool {
+        guard let sequence = notes[event] else { return false }
+        do {
+            try AVAudioSession.sharedInstance().setCategory(.ambient, mode: .default)
+            let data = cache[event] ?? wav(sequence)
+            cache[event] = data
+            player?.stop()
+            player = try AVAudioPlayer(data: data)
+            return player?.play() == true
+        } catch { return false }
+    }
+
+    private func wav(_ sequence: [(Double, Double)]) -> Data {
+        let rate = 22050
+        var samples = Data()
+        func append<T: FixedWidthInteger>(_ value: T, to data: inout Data) {
+            var little = value.littleEndian
+            withUnsafeBytes(of: &little) { data.append(contentsOf: $0) }
+        }
+        for (frequency, seconds) in sequence {
+            let count = Int(seconds * Double(rate))
+            for i in 0..<count {
+                let envelope = min(1.0, Double(i) / 100.0, Double(count - i - 1) / 250.0)
+                let value = Int16(sin(2.0 * Double.pi * frequency * Double(i) / Double(rate)) * envelope * 3800)
+                append(value, to: &samples)
+            }
+        }
+        var data = Data("RIFF".utf8)
+        append(UInt32(36 + samples.count), to: &data)
+        data.append(Data("WAVEfmt ".utf8))
+        append(UInt32(16), to: &data)
+        append(UInt16(1), to: &data); append(UInt16(1), to: &data)
+        append(UInt32(rate), to: &data); append(UInt32(rate * 2), to: &data)
+        append(UInt16(2), to: &data); append(UInt16(16), to: &data)
+        data.append(Data("data".utf8)); append(UInt32(samples.count), to: &data)
+        data.append(samples)
+        return data
+    }
+}
+
+@available(iOS 16.2, *)
+@MainActor
+private final class SudokuLiveCoordinator {
+    static let shared = SudokuLiveCoordinator()
+    private var processing = false
+    private var latest: [String: Any]?
+
+    func publish(_ snapshot: [String: Any]) async {
+        latest = snapshot
+        if processing { return }
+        processing = true
+        defer { processing = false }
+        while let current = latest {
+            latest = nil
+            await apply(current)
+        }
+    }
+
+    private func apply(_ snapshot: [String: Any]) async {
+        let activities = Activity<SudokuActivityAttributes>.activities
+        let session = snapshot["normalSession"] as? String ?? ""
+        let total = snapshot["normalTotal"] as? Int ?? 0
+        let enabled = snapshot["liveEnabled"] as? Bool == true &&
+            snapshot["normal"] as? Bool == true && !session.isEmpty && total > 0 &&
+            ActivityAuthorizationInfo().areActivitiesEnabled
+        guard enabled else {
+            for activity in activities { await activity.end(nil, dismissalPolicy: .immediate) }
+            return
+        }
+        let correct = max(0, min(total, snapshot["normalCorrect"] as? Int ?? 0))
+        let state = SudokuActivityAttributes.ContentState(correct: correct, total: total)
+        let content = ActivityContent(state: state, staleDate: Date().addingTimeInterval(1800))
+        for activity in activities where activity.attributes.sessionID != session {
+            await activity.end(nil, dismissalPolicy: .immediate)
+        }
+        if let current = activities.first(where: { $0.attributes.sessionID == session }) {
+            if current.content.state != state { await current.update(content) }
+        } else if UIApplication.shared.applicationState == .active {
+            _ = try? Activity.request(attributes: SudokuActivityAttributes(sessionID: session),
+                content: content, pushType: nil)
         }
     }
 }

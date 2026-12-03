@@ -83,6 +83,7 @@ def main():
         generated[f"{apple}/InfoPlist.strings"] = strings({
             "CFBundleDisplayName": entries["native_app_name"],
             "NSCameraUsageDescription": entries["native_camera"],
+            "NSLocalNetworkUsageDescription": entries["surface_race_help"],
         })
         generated[f"{apple}/AppShortcuts.strings"] = strings({
             row["en"]: row[lang] for row in rows if row["key"].startswith("phrase_")

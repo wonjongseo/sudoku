@@ -2,6 +2,11 @@
     <uses-feature android:name="android.hardware.type.watch" />
     <application android:label="@string/native_app_name" android:theme="@android:style/Theme.Material.NoActionBar" android:allowBackup="false">
         <meta-data android:name="com.google.android.wearable.standalone" android:value="true" />
+        <service android:name=".SudokuTile" android:exported="true"
+            android:label="@string/native_watch_title"
+            android:permission="com.google.android.wearable.permission.BIND_TILE_PROVIDER">
+            <intent-filter><action android:name="androidx.wear.tiles.action.BIND_TILE_PROVIDER" /></intent-filter>
+        </service>
         <activity android:name=".WatchActivity" android:exported="true">
             <intent-filter>
                 <action android:name="android.intent.action.MAIN"/>

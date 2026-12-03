@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "每日數獨";
 "NSCameraUsageDescription" = "掃描數獨謎題 QR Code，不會儲存相機影像。";
+"NSLocalNetworkUsageDescription" = "兩台裝置連接同一可信Wi-Fi，與朋友分享房間碼。無需伺服器或帳號。";

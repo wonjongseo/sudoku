@@ -102,3 +102,15 @@ struct DailyPuzzleIntent: AppIntent {
 }
 
 #endif
+
+#if os(iOS) && canImport(ActivityKit)
+import ActivityKit
+@available(iOS 16.2, *)
+struct SudokuActivityAttributes: ActivityAttributes {
+    struct ContentState: Codable, Hashable {
+        var correct: Int
+        var total: Int
+    }
+    var sessionID: String
+}
+#endif

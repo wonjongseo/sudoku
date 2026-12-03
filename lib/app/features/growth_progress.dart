@@ -5,7 +5,7 @@ class GrowthProgress {
   GrowthProgress(List<Map<String, dynamic>> records, DateTime now)
       : today = dailyUtcDate(now),
         wins = records.where((r) => r['won'] == true &&
-            r['origin'] != 'quick' && r['origin'] != 'import' && r['origin'] != 'replay' &&
+            r['origin'] != 'quick' && r['origin'] != 'import' && r['origin'] != 'replay' && r['origin'] != 'endless' && r['origin'] != 'timed' &&
             r['practiceMode'] != true).toList(),
         dailyDates = dailyWins(records).where((key) {
           final parsed = DateTime.tryParse('${key}T00:00:00Z');
@@ -64,12 +64,13 @@ class GrowthProgress {
 
 bool matchesRecordFilter(Map<String, dynamic> record, String filter) {
   return switch (filter) {
-    'classic' => record['origin'] != 'quick' && record['origin'] != 'replay',
+    'classic' => record['origin'] != 'quick' && record['origin'] != 'replay' && record['origin'] != 'endless' && record['origin'] != 'timed',
     'daily' => record['dailyDate'] is String,
     'normal' => record['dailyDate'] == null && record['origin'] != 'quick' && record['origin'] != 'import' && record['origin'] != 'replay',
     'quick' => record['origin'] == 'quick',
     'import' => record['origin'] == 'import',
     'replay' => record['origin'] == 'replay',
+    'endless' || 'timed' => record['origin'] == filter,
     'practice' => record['practiceMode'] == true,
     'clean' => record['won'] == true && record['mistakes'] == 0,
     'noHint' => record['won'] == true && record['hints'] == 0,

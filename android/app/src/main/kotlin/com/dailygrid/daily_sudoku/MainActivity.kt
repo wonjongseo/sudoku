@@ -6,6 +6,8 @@ import android.content.pm.PackageManager
 import android.os.Build
 import android.net.Uri
 import android.widget.Toast
+import android.media.AudioManager
+import android.media.ToneGenerator
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.engine.FlutterEngine
 import io.flutter.plugin.common.MethodChannel
@@ -15,6 +17,7 @@ class MainActivity : FlutterActivity() {
     private var surfaceChannel: MethodChannel? = null
     private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
     private var backupRequest: MethodChannel.Result? = null
+    private var tones: ToneGenerator? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -25,6 +28,22 @@ class MainActivity : FlutterActivity() {
                     val data = call.arguments as? Map<*, *>
                     if (data == null) result.error("invalid", "Invalid snapshot", null)
                     else { NativeSurfaces.publish(this, data); result.success(null) }
+                }
+                "gameSound" -> {
+                    val sound = when (call.arguments as? String) {
+                        "note" -> Pair(ToneGenerator.TONE_PROP_BEEP, 55)
+                        "correct" -> Pair(ToneGenerator.TONE_PROP_ACK, 100)
+                        "wrong" -> Pair(ToneGenerator.TONE_PROP_NACK, 130)
+                        "win" -> Pair(ToneGenerator.TONE_PROP_BEEP2, 300)
+                        "lose" -> Pair(ToneGenerator.TONE_SUP_ERROR, 280)
+                        else -> null
+                    }
+                    if (sound == null) result.success(false) else {
+                        try {
+                            val audio = tones ?: ToneGenerator(AudioManager.STREAM_MUSIC, 25).also { tones = it }
+                            result.success(audio.startTone(sound.first, sound.second))
+                        } catch (_: Exception) { result.success(false) }
+                    }
                 }
                 "openSupportEmail" -> {
                     val raw = call.arguments as? String
@@ -122,6 +141,8 @@ class MainActivity : FlutterActivity() {
         reminderRequest = null
         backupRequest?.success(null)
         backupRequest = null
+        tones?.release()
+        tones = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 

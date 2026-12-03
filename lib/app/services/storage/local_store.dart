@@ -208,7 +208,7 @@ class LocalStore {
 
   static String slotFor(GameState state) => state.dailyDate != null
       ? 'daily:${state.dailyDate}'
-      : state.origin == 'quick' ? 'quick' : 'normal';
+      : const ['quick', 'endless', 'timed'].contains(state.origin) ? state.origin! : 'normal';
 
   Future<void> saveGame(GameState state) {
     final saved = jsonEncode(state.toJson());

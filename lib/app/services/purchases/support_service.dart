@@ -4,6 +4,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:get/get.dart';
 import 'package:in_app_purchase/in_app_purchase.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Optional consumable support: never grants game advantages.
 class SupportService extends GetxController {
@@ -12,6 +13,12 @@ class SupportService extends GetxController {
     'com.dailygrid.sudoku.support.medium',
     'com.dailygrid.sudoku.support.large',
   };
+
+  static const removeAdsId = 'com.dailygrid.sudoku.remove_ads';
+  static const _entitlementKey = 'store_banner_removed_v1';
+  final bannerRemoved = false.obs;
+  final entitlementLoaded = false.obs;
+  final removeAdsProduct = Rxn<ProductDetails>();
 
   SupportService({bool? enabled})
     : _enabled = enabled ?? (!kIsWeb && (Platform.isAndroid || Platform.isIOS));
@@ -28,7 +35,11 @@ class SupportService extends GetxController {
 
   Future<void> initialize({required void Function(bool) onComplete}) async {
     _onComplete = onComplete;
-    if (!_enabled) return;
+    if (!_enabled) { entitlementLoaded.value = true; return; }
+    if (!entitlementLoaded.value) {
+      try { bannerRemoved.value = (await SharedPreferences.getInstance()).getBool(_entitlementKey) ?? false; } catch (_) {}
+      entitlementLoaded.value = true;
+    }
     try {
       _subscription ??= _store.purchaseStream.listen(
         (purchases) {
@@ -60,7 +71,8 @@ class SupportService extends GetxController {
     _handling = true;
     try {
       for (final purchase in purchases) {
-        if (!productIds.contains(purchase.productID)) continue;
+        final removal = purchase.productID == removeAdsId;
+        if (!removal && !productIds.contains(purchase.productID)) continue;
         if (purchase.status == PurchaseStatus.pending) {
           busy.value = true;
           continue;
@@ -68,6 +80,12 @@ class SupportService extends GetxController {
         final success =
             purchase.status == PurchaseStatus.purchased ||
             purchase.status == PurchaseStatus.restored;
+        if (removal && success) {
+          // Store callbacks are the local authority. No entitlement from backup or a typed code.
+          final prefs = await SharedPreferences.getInstance();
+          if (!await prefs.setBool(_entitlementKey, true)) throw StateError('Entitlement save failed');
+          bannerRemoved.value = true;
+        }
         if (purchase.pendingCompletePurchase) {
           await _store.completePurchase(purchase);
         }
@@ -87,15 +105,19 @@ class SupportService extends GetxController {
       available.value = await _store.isAvailable();
       if (!available.value) {
         products.clear();
+        removeAdsProduct.value = null;
         return;
       }
-      final response = await _store.queryProductDetails(productIds);
+      final response = await _store.queryProductDetails({...productIds, removeAdsId});
+      final removal = response.productDetails.where((p) => p.id == removeAdsId).toList();
+      removeAdsProduct.value = removal.isEmpty ? null : removal.first;
       products.assignAll(
         response.productDetails.where((p) => productIds.contains(p.id)),
       );
     } catch (_) {
       available.value = false;
       products.clear();
+      removeAdsProduct.value = null;
     }
   }
 
@@ -121,6 +143,26 @@ class SupportService extends GetxController {
       busy.value = false;
       _onComplete?.call(false);
     }
+  }
+
+  Future<void> buyAdRemoval() async {
+    final product = removeAdsProduct.value;
+    if (!_enabled || busy.value || _handling || bannerRemoved.value ||
+        !available.value || product == null) return;
+    busy.value = true;
+    try {
+      final launched = await _store.buyNonConsumable(
+        purchaseParam: PurchaseParam(productDetails: product));
+      if (!launched) { busy.value = false; _onComplete?.call(false); }
+    } catch (_) { busy.value = false; _onComplete?.call(false); }
+  }
+
+  Future<void> restoreAdRemoval() async {
+    if (!_enabled || busy.value || _handling || !available.value) return;
+    busy.value = true;
+    try { await _store.restorePurchases(); }
+    catch (_) { _onComplete?.call(false); }
+    finally { busy.value = false; }
   }
 
   @override
