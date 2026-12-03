@@ -173,7 +173,7 @@ class _SpecialistPracticeViewState extends State<SpecialistPracticeView> {
                       bool boundary(int j)=>j<0||j>=board.length||p.regions[j]!=region;
                       bool cageEdge(int j)=>j<0||j>=board.length||cageIndex[j]!=cageIndex[i];
                       BorderSide edge(bool major)=>BorderSide(color:colors.outline,width:major?1.5:.35);
-                      BorderSide cageBorder(bool major)=>BorderSide(color:colors.tertiary,width:major?.9:0);
+                      BorderSide cageBorder(bool major)=>BorderSide(color:colors.tertiary,width: major ? .9 : 0);
                       final label='${'cell'.tr} ${r+1}, ${c+1}: ${board[i]==0?'empty'.tr:symbol(board[i])} ${given?'given'.tr:wrong?'wrong'.tr:''} ${notes[i].isEmpty?'':notes[i].map(symbol).join(', ')} ${labels.containsKey(i)?'Σ ${labels[i]}':''}';
                       return Semantics(label:label,button:true,selected:selected==i,
                         readOnly:given,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},child:InkWell(excludeFromSemantics:true,onTap:locked?null:(){focus.requestFocus();setState(()=>selected=i);},
