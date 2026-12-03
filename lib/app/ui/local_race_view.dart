@@ -27,45 +27,77 @@ List<int> _racePuzzle(int seed) => SudokuEngine.generate(seed: seed, clues: 40);
   return (puzzle, SudokuEngine.solveCopy(puzzle));
 }
 
-/// Bounded newline JSON. No device identifiers, names, ads or account data.
+/// Authenticated AES-256-GCM frames using the OS crypto provider.
 class _Wire {
-  _Wire(this.socket, this.receive, this.closed) {
-    subscription = socket.listen(_bytes, onError: (Object _) => close(), onDone: close);
+  _Wire(this.socket,this.key,this.host,this.receive,this.closed){
+    subscription=socket.listen(_bytes,onError:(Object _)=>close(),onDone:close);
   }
   final Socket socket;
+  final Uint8List key;
+  final bool host;
   final void Function(Map<String,dynamic>) receive;
   final VoidCallback closed;
   late final StreamSubscription<Uint8List> subscription;
-  final _buffer = <int>[];
-  bool ended = false;
-  void _bytes(Uint8List data) {
-    if (ended) return;
-    try {
-      for (final byte in data) {
-        if (byte == 10) {
-          final msg = jsonDecode(utf8.decode(_buffer));
-          _buffer.clear();
-          if (msg is! Map<String,dynamic>) throw const FormatException();
-          receive(msg);
-          if (ended) return;
-        } else {
+  final _buffer=<int>[];
+  static const channel=MethodChannel('daily_sudoku/surface');
+  Future<void> incoming=Future.value(),outgoing=Future.value();
+  int tx=0,rx=0,inQueued=0,outQueued=0;
+  bool ended=false;
+  Uint8List nonce(int count,bool fromHost){
+    final bytes=ByteData(12);
+    bytes.setUint32(0,fromHost?0x48535431:0x434c5431,Endian.big);
+    bytes.setUint64(4,count,Endian.big);
+    return bytes.buffer.asUint8List();
+  }
+  Future<Uint8List> crypt(Uint8List input,Uint8List nonce,bool seal)async{
+    final data=await channel.invokeMethod<Uint8List>('raceCrypt',{
+      'key':key,'nonce':nonce,'data':input,'seal':seal,
+    });
+    if(data==null)throw const FormatException('Crypto unavailable');
+    return data;
+  }
+  void _bytes(Uint8List data){
+    if(ended)return;
+    try{
+      for(final byte in data){
+        if(byte==10){
+          final line=ascii.decode(_buffer);_buffer.clear();
+          if(++inQueued>32)throw const FormatException('Queue limit');
+          incoming=incoming.then((_)async{
+            try{
+              if(ended)return;
+              final cipher=base64Url.decode(line);
+              if(cipher.length<16||cipher.length>2064)throw const FormatException();
+              final decoded=await crypt(cipher,nonce(rx++,!host),false);
+              if(ended)return;
+              final msg=jsonDecode(utf8.decode(decoded));
+              if(msg is! Map<String,dynamic>)throw const FormatException();
+              receive(msg);
+            }catch(_){close();}finally{inQueued--;}
+          });
+        }else{
           _buffer.add(byte);
-          if (_buffer.length > 2048) throw const FormatException();
+          if(_buffer.length>2800)throw const FormatException('Frame limit');
         }
       }
-    } catch (_) { close(); }
+    }catch(_){close();}
   }
-  void send(Map<String,Object?> message) {
-    if (!ended) {
-      try { socket.write('${jsonEncode(message)}\n'); } catch (_) { close(); }
-    }
+  void send(Map<String,Object?> message){
+    if(ended)return;
+    if(++outQueued>32){close();return;}
+    outgoing=outgoing.then((_)async{
+      try{
+        if(ended)return;
+        final bytes=Uint8List.fromList(utf8.encode(jsonEncode(message)));
+        if(bytes.length>2048)throw const FormatException();
+        final sealed=await crypt(bytes,nonce(tx++,host),true);
+        if(!ended)socket.write('${base64Url.encode(sealed)}\n');
+      }catch(_){close();}finally{outQueued--;}
+    });
   }
-  void close() {
-    if (ended) return;
-    ended = true;
-    unawaited(subscription.cancel());
-    socket.destroy();
-    closed();
+  void close(){
+    if(ended)return;
+    ended=true;unawaited(subscription.cancel());socket.destroy();closed();
   }
 }
 
@@ -82,7 +114,8 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   final clock = Stopwatch();
   List<int>? puzzle, solution;
   List<int> board = [];
-  String? room, pin, error;
+  String? room, error;
+  Uint8List? roomKey;
   bool host = false, busy = false, started = false, disposed = false, ended = false, preparing = false;
   int selected = 0, peerCorrect = 0;
   int generation = 0;
@@ -104,12 +137,13 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     deadline?.cancel(); ticker?.cancel(); clock.stop();
     final s=server;server=null;if(s!=null)unawaited(s.close());
     final w=wire;wire=null;w?.close();
+    roomKey=null;room=null;
     if (!disposed && mounted) setState(() {busy=false;error=reason;});
   }
   @override
   void dispose() { disposed=true;WidgetsBinding.instance.removeObserver(this);_end(null);entry.dispose();super.dispose(); }
   void _reset() {
-    ended=false;started=false;host=false;preparing=false;room=null;pin=null;
+    ended=false;started=false;host=false;preparing=false;room=null;roomKey=null;
     error=null;puzzle=null;solution=null;board=[];ownFinish=null;peerFinish=null;
     peerCorrect=0;clock.reset();
   }
@@ -130,11 +164,12 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       final decoded=await compute(_decodeRace,code);
       if(!mounted||ended||attempt!=generation)return;
       puzzle=decoded.$1;solution=decoded.$2;
-      pin=Random.secure().nextInt(1000000).toString().padLeft(6,'0');
+      final secure=Random.secure();
+      roomKey=Uint8List.fromList(List.generate(32,(_)=>secure.nextInt(256)));
       final opened=await ServerSocket.bind(ips.first,0);
       if(!mounted||ended||attempt!=generation){await opened.close();return;}
       server=opened;
-      setState(()=>room='${ips.first.address}:${opened.port}:$pin');
+      setState(()=>room='${ips.first.address}:${opened.port}:${base64Url.encode(roomKey!)}');
       _timeout(const Duration(minutes:3));
       opened.listen((socket){
         if(ended||wire!=null||!privateIpv4(socket.remoteAddress.address)){socket.destroy();return;}
@@ -148,20 +183,20 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     final parts=entry.text.trim().split(':');
     final port=parts.length==3?int.tryParse(parts[1]):null;
     if(parts.length!=3||!privateIpv4(parts[0])||port==null||port<1||port>65535||
-        !RegExp(r'^[0-9]{6}$').hasMatch(parts[2])){
+        !RegExp(r'^[A-Za-z0-9_-]{43}=$').hasMatch(parts[2])){
       setState(()=>error='surface_race_error');return;
     }
-    setState((){_reset();busy=true;});
+    setState((){_reset();busy=true;roomKey=base64Url.decode(parts[2]);});
     final attempt = ++generation;
     try {
       final socket=await Socket.connect(parts[0],port,timeout:const Duration(seconds:10));
       if(!mounted||ended||attempt!=generation){socket.destroy();return;}
       _attach(socket);_timeout(const Duration(seconds:20));
-      wire?.send({'type':'join','pin':parts[2]});
+      wire?.send({'type':'join'});
     }catch(_){if(mounted&&!ended&&attempt==generation)_end('surface_race_error');}
   }
   void _attach(Socket socket) {
-    wire=_Wire(socket,_message,(){if(!ended)_end('surface_race_closed');});
+    wire=_Wire(socket,roomKey!,host,_message,(){if(!ended)_end('surface_race_closed');});
   }
   Future<void> _prepare(String code) async {
     final attempt = generation;
@@ -176,7 +211,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     if(ended||!mounted)return;
     final type=msg['type'];
     if(!started){
-      if(host&&type=='join'&&!preparing&&msg['pin']==pin){
+      if(host&&type=='join'&&!preparing){
         preparing=true;
         final s=server;server=null;if(s!=null)unawaited(s.close());
         wire?.send({'type':'puzzle','code':PuzzleCode.encode(puzzle!,Difficulty.easy)});
@@ -219,6 +254,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     return Scaffold(appBar:AppBar(title:Text('surface_local_race'.tr)),body:SafeArea(
       child:ListView(padding:const EdgeInsets.all(16),children:[
         Text('surface_race_help'.tr),
+        Text('surface_race_private'.tr),
         if(error!=null) Text(error!.tr,style:TextStyle(color:colors.error)),
         if(!started)...[
           FilledButton(onPressed:busy?null:_host,child:Text('surface_race_host'.tr)),
@@ -226,7 +262,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
             SelectableText(room!),
             TextButton(onPressed:()=>Clipboard.setData(ClipboardData(text:room!)),child:Text('copy'.tr)),
           ],
-          TextField(controller:entry,enabled:!busy,decoration:const InputDecoration(hintText:'192.168.1.10:12345:123456')),
+          TextField(controller:entry,enabled:!busy,decoration:const InputDecoration(hintText:'IP:port:…')),
           OutlinedButton(onPressed:busy?null:_join,child:Text('surface_race_join'.tr)),
           if(busy) const LinearProgressIndicator(),
         ]else...[
