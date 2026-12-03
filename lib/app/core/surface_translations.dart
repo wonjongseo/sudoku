@@ -101,6 +101,9 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Merge records, unfinished games and favorites. Existing data wins if there is a conflict.',
     'surface_backup_done': 'Backup merged',
     'surface_backup_failed': 'Backup could not be processed',
+    'surface_swordfish':
+        'Swordfish: three rows or columns restrict a digit to the same three crossing lines. Remove that candidate from the other cells on those lines.',
+    'surface_try_digit': 'Try the correct number',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -193,6 +196,9 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_backup_merge': '기록, 진행 중 게임, 즐겨찾기를 병합합니다. 충돌 시 기존 데이터를 유지합니다.',
     'surface_backup_done': '백업 병합 완료',
     'surface_backup_failed': '백업을 처리하지 못했습니다.',
+    'surface_swordfish':
+        'Swordfish: 세 행 또는 열의 후보가 동일한 세 교차선에만 존재합니다. 교차선의 다른 칸에서 그 후보를 제거하세요.',
+    'surface_try_digit': '정답 숫자를 직접 선택하세요.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -285,6 +291,9 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_backup_merge': '記録・途中のゲーム・お気に入りを統合します。競合時は既存データを保持します。',
     'surface_backup_done': 'バックアップを統合しました',
     'surface_backup_failed': 'バックアップを処理できませんでした',
+    'surface_swordfish':
+        'Swordfish：3つの行または列で候補が同じ3本の交差線に限定されます。他のマスからその候補を除きます。',
+    'surface_try_digit': '正解の数字を選んでみましょう。',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -377,6 +386,8 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_backup_merge': '合并记录、未完成游戏和收藏。冲突时保留现有数据。',
     'surface_backup_done': '备份已合并',
     'surface_backup_failed': '无法处理备份',
+    'surface_swordfish': '剑鱼：三行或三列的候选数字仅位于相同的三条交叉线。删除这些线上其他格子的候选数字。',
+    'surface_try_digit': '试着选择正确的数字。',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -469,6 +480,8 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_backup_merge': '合併記錄、未完成遊戲和收藏。衝突時保留現有資料。',
     'surface_backup_done': '備份已合併',
     'surface_backup_failed': '無法處理備份',
+    'surface_swordfish': '劍魚：三行或三列的候選數字僅位於相同的三條交叉線。刪除這些線上其他格子的候選數字。',
+    'surface_try_digit': '試著選擇正確的數字。',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -575,6 +588,9 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Combina registros, partidas y favoritos. Conserva los datos existentes si hay conflicto.',
     'surface_backup_done': 'Copia combinada',
     'surface_backup_failed': 'No se pudo procesar la copia',
+    'surface_swordfish':
+        'Swordfish: tres filas o columnas limitan un candidato a las mismas tres líneas cruzadas. Elimínalo de las demás casillas de esas líneas.',
+    'surface_try_digit': 'Prueba el número correcto',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -683,6 +699,9 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Fusionne historique, parties et favoris. Les données existantes sont conservées en cas de conflit.',
     'surface_backup_done': 'Sauvegarde fusionnée',
     'surface_backup_failed': 'Impossible de traiter la sauvegarde',
+    'surface_swordfish':
+        'Swordfish : trois lignes ou colonnes limitent un candidat aux trois mêmes lignes croisées. Retirez-le des autres cases de ces lignes.',
+    'surface_try_digit': 'Essayez le bon chiffre',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -790,6 +809,9 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Verlauf, offene Spiele und Favoriten zusammenführen. Bestehende Daten haben Vorrang.',
     'surface_backup_done': 'Sicherung zusammengeführt',
     'surface_backup_failed': 'Sicherung konnte nicht verarbeitet werden',
+    'surface_swordfish':
+        'Swordfish: Drei Zeilen oder Spalten beschränken einen Kandidaten auf dieselben drei Querlinien. Entferne ihn aus den übrigen Feldern dieser Linien.',
+    'surface_try_digit': 'Versuche die richtige Zahl',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -896,6 +918,9 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Mescla registros, partidas e favoritos. Em caso de conflito, mantém os dados atuais.',
     'surface_backup_done': 'Backup mesclado',
     'surface_backup_failed': 'Não foi possível processar o backup',
+    'surface_swordfish':
+        'Swordfish: três linhas ou colunas restringem um candidato às mesmas três linhas cruzadas. Remova-o das outras células dessas linhas.',
+    'surface_try_digit': 'Tente escolher o número correto',
   },
 };
 // dart format on
