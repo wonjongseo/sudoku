@@ -190,6 +190,18 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'Delete theme',
     'surface_theme_name': 'Theme name',
     'surface_save_theme': 'Save current theme',
+    'surface_race_private':
+        'The room code contains a private encryption key. Share it only with the other player. Both devices need this app version.',
+    'surface_icloud_sync': 'Merge via iCloud Drive',
+    'surface_icloud_help':
+        'Merge game backups from your Apple devices and save this device’s snapshot to your iCloud Drive. Existing local conflicts are kept. This does not sync purchases or automatically overwrite games.',
+    'surface_icloud_unavailable':
+        'iCloud Drive is unavailable or a backup is still downloading. Check your account and try again.',
+    'surface_race_discover': 'Find nearby rooms',
+    'surface_race_discover_help':
+        'Choose a nearby room and enter its private room key, or paste the entire room code.',
+    'surface_race_none':
+        'No rooms found. You can still enter a room code manually.',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -365,6 +377,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': '테마 삭제',
     'surface_theme_name': '테마 이름',
     'surface_save_theme': '현재 테마 저장',
+    'surface_race_private':
+        '방 코드에는 비공개 암호화 키가 들어 있습니다. 상대방에게만 공유하세요. 두 기기 모두 이 앱 버전이 필요합니다.',
+    'surface_icloud_sync': 'iCloud Drive 기록 동기화',
+    'surface_icloud_help':
+        'Apple 기기의 게임 백업을 병합하고 이 기기의 백업을 iCloud Drive에 저장합니다. 충돌 시 기존 데이터를 유지하며 결제와 게임 자동 덮어쓰기는 지원하지 않습니다.',
+    'surface_icloud_unavailable':
+        'iCloud Drive를 사용할 수 없거나 백업을 다운로드 중입니다. 계정 설정을 확인하고 다시 시도하세요.',
+    'surface_race_discover': '주변 대전방 찾기',
+    'surface_race_discover_help':
+        '주변 대전방을 선택한 뒤 비공개 방 키를 입력하거나 전체 방 코드를 붙여 넣으세요.',
+    'surface_race_none': '주변 대전방을 찾지 못했습니다. 방 코드를 직접 입력할 수 있습니다.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -535,6 +558,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'テーマを削除',
     'surface_theme_name': 'テーマ名',
     'surface_save_theme': '現在のテーマを保存',
+    'surface_race_private':
+        '部屋コードには秘密の暗号鍵が含まれます。対戦相手だけに共有してください。両方の端末でこのバージョンが必要です。',
+    'surface_icloud_sync': 'iCloud Driveで記録を統合',
+    'surface_icloud_help':
+        'Apple端末のバックアップを統合し、この端末のバックアップをiCloud Driveに保存します。競合時は端末内のデータを優先し、購入やゲームの自動上書きは対象外です。',
+    'surface_icloud_unavailable':
+        'iCloud Driveが利用できないか、バックアップをダウンロード中です。アカウント設定を確認して再試行してください。',
+    'surface_race_discover': '近くの部屋を探す',
+    'surface_race_discover_help': '近くの部屋を選び秘密の部屋キーを入力するか、部屋コード全体を貼り付けてください。',
+    'surface_race_none': '部屋が見つかりません。部屋コードを直接入力できます。',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -703,6 +736,14 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': '删除主题',
     'surface_theme_name': '主题名称',
     'surface_save_theme': '保存当前主题',
+    'surface_race_private': '房间码包含私密加密密钥，仅与对手分享。两台设备须使用此版本。',
+    'surface_icloud_sync': '通过iCloud Drive合并记录',
+    'surface_icloud_help':
+        '合并Apple设备的游戏备份，并将本设备备份保存至iCloud Drive。冲突时保留本地数据，不同步购买或自动覆盖游戏。',
+    'surface_icloud_unavailable': 'iCloud Drive不可用或备份仍在下载。检查账户后重试。',
+    'surface_race_discover': '查找附近房间',
+    'surface_race_discover_help': '选择附近房间并输入私密房间密钥，或粘贴完整房间码。',
+    'surface_race_none': '未找到房间，仍可手动输入房间码。',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -871,6 +912,14 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': '刪除主題',
     'surface_theme_name': '主題名稱',
     'surface_save_theme': '儲存目前主題',
+    'surface_race_private': '房間碼含有私密加密金鑰，僅與對手分享。兩台裝置須使用此版本。',
+    'surface_icloud_sync': '透過iCloud Drive合併記錄',
+    'surface_icloud_help':
+        '合併Apple裝置的遊戲備份，並將本裝置備份儲存到iCloud Drive。衝突時保留本機資料，不同步購買或自動覆蓋遊戲。',
+    'surface_icloud_unavailable': 'iCloud Drive無法使用或備份仍在下載。請確認帳戶後重試。',
+    'surface_race_discover': '尋找附近房間',
+    'surface_race_discover_help': '選擇附近房間並輸入私密房間金鑰，或貼上完整房間碼。',
+    'surface_race_none': '未找到房間，仍可手動輸入房間碼。',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -1068,6 +1117,18 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'Eliminar tema',
     'surface_theme_name': 'Nombre del tema',
     'surface_save_theme': 'Guardar tema actual',
+    'surface_race_private':
+        'El código contiene una clave privada de cifrado. Compártelo solo con tu rival. Ambos dispositivos necesitan esta versión.',
+    'surface_icloud_sync': 'Combinar mediante iCloud Drive',
+    'surface_icloud_help':
+        'Combina copias de tus dispositivos Apple y guarda la copia local en iCloud Drive. Se conserva lo local si hay conflicto. No sincroniza compras ni sobrescribe partidas automáticamente.',
+    'surface_icloud_unavailable':
+        'iCloud Drive no está disponible o se está descargando una copia. Revisa tu cuenta y reintenta.',
+    'surface_race_discover': 'Buscar salas cercanas',
+    'surface_race_discover_help':
+        'Elige una sala cercana e introduce su clave privada, o pega el código completo.',
+    'surface_race_none':
+        'No hay salas. Puedes introducir el código manualmente.',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -1268,6 +1329,18 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'Supprimer le thème',
     'surface_theme_name': 'Nom du thème',
     'surface_save_theme': 'Enregistrer le thème actuel',
+    'surface_race_private':
+        'Le code contient une clé de chiffrement privée. Partagez-le uniquement avec l’autre joueur. Les deux appareils nécessitent cette version.',
+    'surface_icloud_sync': 'Fusionner via iCloud Drive',
+    'surface_icloud_help':
+        'Fusionnez les sauvegardes Apple et enregistrez celle de cet appareil dans iCloud Drive. Les données locales priment en cas de conflit. Les achats et écrasements automatiques sont exclus.',
+    'surface_icloud_unavailable':
+        'iCloud Drive est indisponible ou une sauvegarde se télécharge. Vérifiez votre compte et réessayez.',
+    'surface_race_discover': 'Trouver des salles proches',
+    'surface_race_discover_help':
+        'Choisissez une salle proche et entrez sa clé privée, ou collez le code complet.',
+    'surface_race_none':
+        'Aucune salle trouvée. Vous pouvez saisir le code manuellement.',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -1465,6 +1538,18 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'Design löschen',
     'surface_theme_name': 'Designname',
     'surface_save_theme': 'Aktuelles Design speichern',
+    'surface_race_private':
+        'Der Raumcode enthält einen privaten Schlüssel. Teile ihn nur mit dem Mitspieler. Beide Geräte benötigen diese App-Version.',
+    'surface_icloud_sync': 'Über iCloud Drive zusammenführen',
+    'surface_icloud_help':
+        'Führe Spielstände deiner Apple-Geräte zusammen und speichere die lokale Sicherung in iCloud Drive. Lokale Daten haben Vorrang. Käufe und automatisches Überschreiben sind ausgeschlossen.',
+    'surface_icloud_unavailable':
+        'iCloud Drive ist nicht verfügbar oder eine Sicherung wird geladen. Prüfe dein Konto und versuche es erneut.',
+    'surface_race_discover': 'Räume in der Nähe suchen',
+    'surface_race_discover_help':
+        'Wähle einen Raum und gib seinen privaten Schlüssel ein oder füge den ganzen Raumcode ein.',
+    'surface_race_none':
+        'Keine Räume gefunden. Du kannst den Raumcode manuell eingeben.',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -1662,6 +1747,18 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_delete_theme': 'Excluir tema',
     'surface_theme_name': 'Nome do tema',
     'surface_save_theme': 'Salvar tema atual',
+    'surface_race_private':
+        'O código contém uma chave privada de criptografia. Compartilhe apenas com o adversário. Ambos os dispositivos precisam desta versão.',
+    'surface_icloud_sync': 'Mesclar pelo iCloud Drive',
+    'surface_icloud_help':
+        'Mescle backups dos dispositivos Apple e salve o backup local no iCloud Drive. Em conflitos, preserve os dados locais. Compras e substituição automática não são sincronizadas.',
+    'surface_icloud_unavailable':
+        'O iCloud Drive está indisponível ou o backup está sendo baixado. Verifique sua conta e tente novamente.',
+    'surface_race_discover': 'Encontrar salas próximas',
+    'surface_race_discover_help':
+        'Escolha uma sala próxima e insira a chave privada ou cole o código completo.',
+    'surface_race_none':
+        'Nenhuma sala encontrada. Você pode inserir o código manualmente.',
   },
 };
 // dart format on
