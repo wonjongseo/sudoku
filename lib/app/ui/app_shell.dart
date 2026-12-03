@@ -2535,7 +2535,7 @@ class _AppShellState extends State<AppShell>
       final cellHint = candidate?.value == active.solution[target]
           ? candidate
           : null;
-      final logicalHint = SudokuEngine.findHint(
+      final logicalHint = SudokuEngine.findExtendedHint(
         active.board,
         excluded: active.excluded,
       );
