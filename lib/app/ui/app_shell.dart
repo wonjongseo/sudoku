@@ -25,6 +25,8 @@ import 'game_over_view.dart';
 import 'feedback_dialog.dart';
 import 'practice_extras.dart';
 import 'specialist_practice_view.dart';
+import 'specialist_learning_view.dart';
+import '../features/specialist_learning.dart';
 import '../features/retention_tools.dart';
 import '../features/challenge_tools.dart';
 import 'challenge_extras.dart';
@@ -138,6 +140,7 @@ class _AppShellState extends State<AppShell>
   String _numberFont = 'default';
   bool _guideSeen = false;
   final Set<String> _favorites = {};
+  final Map<String, Map<String, dynamic>> _savedThemes = {};
   Timer? timer;
   String language = 'system';
   ThemeMode selectedTheme = ThemeMode.system;
@@ -289,6 +292,7 @@ class _AppShellState extends State<AppShell>
         _reminderMinutes = prefs['reminderMinutes'] as int?;
         _weeklyGoal = (prefs['weeklyGoal'] as int? ?? 3).clamp(1, 7);
         boardTint = Color(prefs['boardTint'] as int? ?? 0xfff5f7f3);
+        _savedThemes..clear()..addAll(readThemePresets(prefs['customThemes']));
       }
       // Migrate the per-session rule once; changing settings cannot bypass limits.
       for (final slot in _slots.values) {
@@ -442,6 +446,47 @@ class _AppShellState extends State<AppShell>
       _modal = false;
     }
     if (example && mounted) await _academy();
+  }
+
+  Future<void> _personalPuzzle(bool seasonal) async {
+    if (_busy) return;
+    final origin=seasonal?'season':'personal';
+    if (_slots.containsKey(origin)) {
+      await _resumeSlot(origin);
+      return;
+    }
+    final today=utcDay(_dailyToday);
+    final completed=records .where((r)=>r['origin']==origin&&r['challengeDay']==today&&r['won']==true).firstOrNull;
+    if(completed!=null){
+      final code=_recordCode(completed);
+      if(code!=null)await _replayCode(code);
+      return;
+    }
+    final prior=records.where((r)=>r['origin']==origin&&r['challengeDay']==today).firstOrNull;
+    final difficulty=prior==null
+        ? (seasonal?Difficulty.values[1+(_dailyToday.month~/4)%2]:recommendedDifficulty(records))
+        : Difficulty.values.firstWhere((d)=>d.name==prior['difficulty'],orElse:()=>Difficulty.medium);
+    await _newGame(difficulty,seed:personalSeed(_dailyToday,seasonal),challengeOrigin:origin);
+  }
+
+  Future<void> _themeLibrary() async {
+    if(_busy)return;
+    _modal=true;
+    try {
+      final result=await showDialog<ThemeLibraryResult>(context:context,builder:(_)=>ThemeLibraryDialog(
+        presets:_savedThemes,current:{'color':boardTint.toARGB32(),'font':_numberFont,'grid':_gridStyle}));
+      if(result==null||!mounted)return;
+      setState((){
+        _savedThemes..clear()..addAll(result.presets);
+        final selected=result.selected;
+        if(selected!=null){
+          boardTint=Color(selected['color'] as int);
+          _numberFont=selected['font'] as String;
+          _gridStyle=selected['grid'] as String;
+        }
+      });
+      await _save();
+    }finally{_modal=false;}
   }
 
   Future<void> _specialist() async {
@@ -719,7 +764,7 @@ class _AppShellState extends State<AppShell>
           'favorites': _favorites.toList(),
           'reminderMinutes': _reminderMinutes,
           'weeklyGoal': _weeklyGoal,
-          'boardTint': boardTint.toARGB32(),
+          'boardTint': boardTint.toARGB32(), 'customThemes': _savedThemes,
         }),
       );
       await Future.wait(writes);
@@ -1582,6 +1627,8 @@ class _AppShellState extends State<AppShell>
               unawaited(_quick());
             } else if (option == 'variant') {
               unawaited(_variant());
+            } else if (option == 'personal' || option == 'season') {
+              unawaited(_personalPuzzle(option == 'season'));
             } else if (option == 'specialist') {
               unawaited(_specialist());
             } else if (option == 'favorites') {
@@ -1605,6 +1652,8 @@ class _AppShellState extends State<AppShell>
             PopupMenuItem(value: 'quick', child: Text('surface_quick'.tr)),
             PopupMenuItem(value: 'variant', child: Text('surface_variant'.tr)),
             PopupMenuItem(value: 'specialist', child: Text('surface_specialist_title'.tr)),
+            PopupMenuItem(value: 'personal', child: Text('surface_personal_daily'.tr)),
+            PopupMenuItem(value: 'season', child: Text('surface_season_puzzle'.tr)),
             PopupMenuItem(value: 'favorites', child: Text('surface_favorites'.tr)),
             PopupMenuItem(value: 'guide', child: Text('surface_guide'.tr)),
             PopupMenuItem(value: 'endless', child: Text('surface_endless'.tr)),
@@ -1970,6 +2019,8 @@ class _AppShellState extends State<AppShell>
                   'quick' => 'surface_quick_short'.tr,
                   'endless' => 'surface_endless'.tr,
                   'timed' => 'surface_timed'.tr,
+                  'personal' => 'surface_personal_daily'.tr,
+                  'season' => 'surface_season_puzzle'.tr,
                   _ => (game?.dailyDate != null ? 'daily' : 'play').tr,
                 },
                 style: const TextStyle(fontWeight: FontWeight.w800),
@@ -2846,6 +2897,8 @@ class _AppShellState extends State<AppShell>
       await store.finishGame(active, {
         'personalBest': newBest,
         'wrongEntries': [for (final action in active.actionHistory) if (action['wrong'] == true) action['index']],
+        'processSummary': summarizeActions(active.actionHistory),
+        if (active.origin == 'personal' || active.origin == 'season') 'challengeDay': utcDay(active.startedAt),
         'won': won,
         'difficulty': active.difficulty.name,
         'seconds': active.elapsedSeconds,
@@ -3056,6 +3109,8 @@ class _AppShellState extends State<AppShell>
               ('normal', 'surface_normal'.tr),
               ('quick', 'surface_quick_short'.tr),
               ('endless', 'surface_endless'.tr), ('timed', 'surface_timed'.tr),
+              ('personal', 'surface_personal_daily'.tr), ('season','surface_season_puzzle'.tr),
+              ('failed', 'surface_failed_puzzles'.tr),
               ('import', 'importCode'.tr),
               ('replay', 'surface_replay_origin'.tr),
               ('practice', 'surface_practice'.tr),
@@ -3077,6 +3132,7 @@ class _AppShellState extends State<AppShell>
         ]),
         Text('${'surface_total_time'.tr}: ${_time(items.fold<int>(0, (n, r) => n + (r['seconds'] as int)))}'),
         ChallengeStats(records: items, now: _dailyToday),
+        SpecialistLearningView(records: items, now: _dailyToday),
         const SizedBox(height: 17),
         Row(
           children: [
@@ -3207,6 +3263,8 @@ class _AppShellState extends State<AppShell>
                   if (e['origin'] == 'quick') 'surface_quick_short'.tr,
                   if (e['origin'] == 'import') 'importCode'.tr,
                   if (e['origin'] == 'replay') 'surface_replay_origin'.tr,
+                  if (e['origin'] == 'personal') 'surface_personal_daily'.tr,
+                  if (e['origin'] == 'season') 'surface_season_puzzle'.tr,
                   if (e['dailyDate'] != null) 'daily'.tr,
                   if (e['practiceMode'] == true) 'surface_practice'.tr,
                 ].join(' · ')),
@@ -3257,6 +3315,7 @@ class _AppShellState extends State<AppShell>
       ('seven', Icons.auto_awesome, 'surface_seven'.tr),
       ('expert', Icons.workspace_premium, 'surface_expert'.tr),
       ('monthComplete', Icons.calendar_month, 'surface_month_complete'.tr),
+      ('seasonComplete', Icons.stars, 'surface_season_badge'.tr),
     ];
     return Card(
       child: Padding(
@@ -3626,6 +3685,7 @@ class _AppShellState extends State<AppShell>
       SwitchListTile(title: Text('surface_hide_completed'.tr), value: _hideCompleted, onChanged: (v) { setState(() => _hideCompleted = v); unawaited(_save()); }),
       ListTile(title: Text('surface_hand'.tr), subtitle: Wrap(spacing: 6, children: [for (final item in ['left','center','right']) ChoiceChip(label: Icon(item == 'left' ? Icons.align_horizontal_left : item == 'right' ? Icons.align_horizontal_right : Icons.align_horizontal_center), selected: _handLayout == item, onSelected: (_) { setState(() => _handLayout = item); unawaited(_save()); })])),
       ListTile(title: Text('surface_grid_style'.tr), subtitle: Wrap(spacing: 6, children: [for (final item in [('classic','surface_font_default'),('soft','surface_grid_soft'),('strong','surface_grid_strong')]) ChoiceChip(label: Text(item.$2.tr), selected: _gridStyle == item.$1, onSelected: (_) { setState(() => _gridStyle = item.$1); unawaited(_save()); })])),
+      ListTile(leading: const Icon(Icons.palette_outlined),title: Text('surface_theme_library'.tr),onTap:_themeLibrary),
       ListTile(title: Text('surface_font'.tr), subtitle: Wrap(spacing: 6, children: [
         for (final font in [('default', 'surface_font_default'), ('mono', 'surface_font_mono'), ('serif', 'surface_font_serif')])
           ChoiceChip(label: Text(font.$2.tr), selected: _numberFont == font.$1,
