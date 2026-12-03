@@ -56,8 +56,8 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
       appBar: AppBar(title: Text('surface_variant'.tr)),
       body: SafeArea(child: ListView(padding: const EdgeInsets.all(16), children: [
         Wrap(spacing: 8, children: [
-          for (final n in [4, 6])
-            ChoiceChip(label: Text('$n × $n'), selected: game.size == n,
+          for (final n in [4, 6, 9])
+            ChoiceChip(label: Text(n == 9 ? '9 × 9 X' : '$n × $n'), selected: game.size == n,
               onSelected: (_) => setState(() => _reset(n))),
         ]),
         Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
@@ -67,11 +67,12 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
             itemCount: board.length,
             itemBuilder: (ctx, i) {
               final wrong = board[i] != 0 && board[i] != game.solution[i];
+              final diagonal = game.diagonal && (i ~/ 9 == i % 9 || i ~/ 9 + i % 9 == 8);
               return InkWell(onTap: won ? null : () => setState(() => selected = i),
                 child: Container(
                   decoration: BoxDecoration(
                     color: wrong ? colors.errorContainer : i == selected
-                        ? colors.primaryContainer : colors.surface,
+                        ? colors.primaryContainer : diagonal ? colors.secondaryContainer : colors.surface,
                     border: Border(
                       left: BorderSide(color: colors.outline, width: i % game.size % game.boxCols == 0 ? 2 : .5),
                       top: BorderSide(color: colors.outline, width: i ~/ game.size % game.boxRows == 0 ? 2 : .5),
@@ -80,7 +81,7 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
                     ),
                   ),
                   child: Center(child: Text(board[i] == 0 ? '' : '${board[i]}',
-                    style: TextStyle(fontSize: 24, fontWeight: game.puzzle[i] == 0
+                    style: TextStyle(fontSize: game.size == 9 ? 18 : 24, fontWeight: game.puzzle[i] == 0
                         ? FontWeight.w500 : FontWeight.bold,
                       color: wrong ? colors.onErrorContainer : colors.onSurface))),
                 ));
