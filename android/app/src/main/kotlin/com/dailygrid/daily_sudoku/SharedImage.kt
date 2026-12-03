@@ -126,12 +126,15 @@ object SharedImage {
                     } else {
                         val recognizer = TextRecognition.getClient(TextRecognizerOptions.DEFAULT_OPTIONS)
                         recognizer.process(image).addOnCompleteListener { text ->
-                            val candidate = if (text.isSuccessful) {
-                                gridCandidate(bitmap, text.result) ?: text.result.text.takeIf { it.length in 1..4096 }
-                            } else null
-                            recognizer.close()
-                            bitmap.recycle()
-                            complete(candidate)
+                            Thread {
+                                try {
+                                    val candidate = if (text.isSuccessful) {
+                                        gridCandidate(bitmap, text.result) ?: text.result.text.takeIf { it.length in 1..4096 }
+                                    } else null
+                                    complete(candidate)
+                                } catch (_: Exception) { complete(null) }
+                                finally { recognizer.close(); bitmap.recycle() }
+                            }.start()
                         }
                     }
                 }
