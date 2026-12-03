@@ -54,7 +54,7 @@ class GrowthProgress {
 
   Set<String> get achievements => {
     if (completedMonth) 'monthComplete',
-    if (hasSeasonAchievement(dailyDates)) 'seasonComplete',
+    if (hasSeasonAchievement({for(final win in wins) if(win['mistakes']==0 && win['dailyDate'] is String && dailyDates.contains(win['dailyDate'])) win['dailyDate'] as String})) 'seasonComplete',
     if (wins.isNotEmpty) 'first',
     if (wins.any((r) => r['mistakes'] == 0)) 'clean',
     if (wins.any((r) => r['hints'] == 0)) 'noHint',
