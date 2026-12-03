@@ -133,6 +133,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': 'Monthly challenge',
     'surface_season_goal': 'Season goal · 10 flawless daily puzzles',
     'surface_goal_done': 'Goal reached!',
+    'surface_live_activity': 'Live game progress',
+    'surface_local_race': 'Local Wi-Fi race',
+    'surface_race_help':
+        'Connect two devices to the same trusted Wi-Fi. Share the room code with a friend. No server or account is required.',
+    'surface_race_host': 'Create room',
+    'surface_race_join': 'Join room',
+    'surface_race_you': 'You',
+    'surface_race_peer': 'Friend',
+    'surface_race_closed': 'Room closed or connection lost.',
+    'surface_race_error':
+        'Could not connect. Check Wi-Fi, permissions and room code.',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -254,6 +265,16 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': '월간 챌린지',
     'surface_season_goal': '시즌 목표 · 무오답 데일리 10일',
     'surface_goal_done': '목표 달성!',
+    'surface_live_activity': '실시간 게임 진행률',
+    'surface_local_race': '로컬 Wi-Fi 대전',
+    'surface_race_help':
+        '두 기기를 같은 신뢰할 수 있는 Wi-Fi에 연결하고 친구에게 방 코드를 공유하세요. 서버와 계정은 필요 없습니다.',
+    'surface_race_host': '방 만들기',
+    'surface_race_join': '방 참가',
+    'surface_race_you': '나',
+    'surface_race_peer': '친구',
+    'surface_race_closed': '방이 종료되었거나 연결이 끊겼습니다.',
+    'surface_race_error': '연결할 수 없습니다. Wi-Fi, 권한, 방 코드를 확인하세요.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -375,6 +396,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': '月間チャレンジ',
     'surface_season_goal': '季節目標・ミスなしデイリー10日',
     'surface_goal_done': '目標達成！',
+    'surface_live_activity': 'ライブ進捗表示',
+    'surface_local_race': 'ローカルWi-Fi対戦',
+    'surface_race_help': '信頼できる同じWi-Fiに2台を接続し、部屋コードを共有します。サーバーやアカウントは不要です。',
+    'surface_race_host': '部屋を作る',
+    'surface_race_join': '部屋に参加',
+    'surface_race_you': '自分',
+    'surface_race_peer': '相手',
+    'surface_race_closed': '部屋が終了したか、接続が切れました。',
+    'surface_race_error': '接続できません。Wi-Fi、権限、部屋コードを確認してください。',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -495,6 +525,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': '每月挑战',
     'surface_season_goal': '季节目标 · 10天无错每日谜题',
     'surface_goal_done': '目标达成！',
+    'surface_live_activity': '实时游戏进度',
+    'surface_local_race': '本地Wi-Fi对战',
+    'surface_race_help': '两台设备连接同一可信Wi-Fi，与朋友分享房间码。无需服务器或账户。',
+    'surface_race_host': '创建房间',
+    'surface_race_join': '加入房间',
+    'surface_race_you': '你',
+    'surface_race_peer': '好友',
+    'surface_race_closed': '房间已关闭或连接中断。',
+    'surface_race_error': '连接失败。请检查Wi-Fi、权限和房间码。',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -615,6 +654,15 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': '每月挑戰',
     'surface_season_goal': '季節目標 · 10天無錯每日謎題',
     'surface_goal_done': '目標達成！',
+    'surface_live_activity': '即時遊戲進度',
+    'surface_local_race': '區域Wi-Fi對戰',
+    'surface_race_help': '兩台裝置連接同一可信Wi-Fi，與朋友分享房間碼。無需伺服器或帳號。',
+    'surface_race_host': '建立房間',
+    'surface_race_join': '加入房間',
+    'surface_race_you': '你',
+    'surface_race_peer': '好友',
+    'surface_race_closed': '房間已關閉或連線中斷。',
+    'surface_race_error': '連線失敗。請檢查Wi-Fi、權限及房間碼。',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -753,6 +801,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': 'Reto mensual',
     'surface_season_goal': 'Meta de temporada · 10 diarios sin errores',
     'surface_goal_done': '¡Meta alcanzada!',
+    'surface_live_activity': 'Progreso en directo',
+    'surface_local_race': 'Carrera Wi-Fi local',
+    'surface_race_help':
+        'Conecta dos dispositivos a una Wi-Fi de confianza y comparte el código. No necesitas servidor ni cuenta.',
+    'surface_race_host': 'Crear sala',
+    'surface_race_join': 'Unirse a la sala',
+    'surface_race_you': 'Tú',
+    'surface_race_peer': 'Amigo',
+    'surface_race_closed': 'Sala cerrada o conexión perdida.',
+    'surface_race_error':
+        'No se pudo conectar. Revisa Wi-Fi, permisos y código.',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -894,6 +953,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_season_goal':
         'Objectif saisonnier · 10 défis quotidiens sans erreur',
     'surface_goal_done': 'Objectif atteint !',
+    'surface_live_activity': 'Progression en direct',
+    'surface_local_race': 'Course Wi-Fi locale',
+    'surface_race_help':
+        'Connectez deux appareils au même Wi-Fi de confiance et partagez le code. Aucun serveur ni compte requis.',
+    'surface_race_host': 'Créer une salle',
+    'surface_race_join': 'Rejoindre la salle',
+    'surface_race_you': 'Vous',
+    'surface_race_peer': 'Adversaire',
+    'surface_race_closed': 'Salle fermée ou connexion perdue.',
+    'surface_race_error':
+        'Connexion impossible. Vérifiez le Wi-Fi, les autorisations et le code.',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -1032,6 +1102,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': 'Monatsherausforderung',
     'surface_season_goal': 'Saisonziel · 10 fehlerfreie Tagesrätsel',
     'surface_goal_done': 'Ziel erreicht!',
+    'surface_live_activity': 'Live-Spielfortschritt',
+    'surface_local_race': 'Lokales WLAN-Duell',
+    'surface_race_help':
+        'Verbinde zwei Geräte mit demselben vertrauenswürdigen WLAN und teile den Raumcode. Kein Server oder Konto nötig.',
+    'surface_race_host': 'Raum erstellen',
+    'surface_race_join': 'Raum beitreten',
+    'surface_race_you': 'Du',
+    'surface_race_peer': 'Mitspieler',
+    'surface_race_closed': 'Raum geschlossen oder Verbindung verloren.',
+    'surface_race_error':
+        'Verbindung fehlgeschlagen. WLAN, Berechtigungen und Raumcode prüfen.',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -1170,6 +1251,17 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_month_challenge': 'Desafio mensal',
     'surface_season_goal': 'Meta sazonal · 10 desafios diários sem erros',
     'surface_goal_done': 'Meta alcançada!',
+    'surface_live_activity': 'Progresso ao vivo',
+    'surface_local_race': 'Disputa Wi-Fi local',
+    'surface_race_help':
+        'Conecte dois dispositivos ao mesmo Wi-Fi confiável e compartilhe o código. Sem servidor nem conta.',
+    'surface_race_host': 'Criar sala',
+    'surface_race_join': 'Entrar na sala',
+    'surface_race_you': 'Você',
+    'surface_race_peer': 'Amigo',
+    'surface_race_closed': 'Sala fechada ou conexão perdida.',
+    'surface_race_error':
+        'Não foi possível conectar. Verifique Wi-Fi, permissões e código.',
   },
 };
 // dart format on
