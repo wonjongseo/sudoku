@@ -239,6 +239,7 @@ class _AppShellState extends State<AppShell>
     if (_foreground) {
       if (_refreshDailyDate() && mounted) setState(() {});
       unawaited(ads.resume());
+      unawaited(supportService.refreshEntitlement());
       _actionPending = true;
       unawaited(_publishSurface());
       unawaited(_drainActions());
