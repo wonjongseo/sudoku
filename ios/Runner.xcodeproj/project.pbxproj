@@ -34,6 +34,9 @@
 		1CEF029A8C9748D5B1B06918 /* InfoPlist.strings in Resources */ = {isa = PBXBuildFile; fileRef = 9D001BDA081B4025B862F66A /* InfoPlist.strings */; };
 		F9817B66359243939AA7EA74 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD1B58696E6F4FCEB1BC2269 /* AppShortcuts.strings */; };
 		F16A00000000000000000001 = { isa = PBXBuildFile; fileRef = CC63E3714E88220791AB352E; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		F17B00000000000000000001 = { isa = PBXBuildFile; fileRef = F17B00000000000000000004; };
+		F17B00000000000000000002 = { isa = PBXBuildFile; fileRef = 3A8025533484485DBF3B125A; };
+		F17B00000000000000000003 = { isa = PBXBuildFile; fileRef = F17B00000000000000000006; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
 /* Begin PBXContainerItemProxy section */
@@ -47,6 +50,7 @@
 		94FB3E1436745D50AB47B120 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = 7FF29BF3891682EE3759FD98; remoteInfo = SudokuWidget; };
 		4FF7EA395B325A5C885CDDF1 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = 38034383BA238753FD3C86A0; remoteInfo = SudokuShare; };
 		F16A00000000000000000002 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = DB9F01EF9BD6DEDC954DAB3B; remoteInfo = SudokuWatch; };
+		F17B00000000000000000007 = { isa = PBXContainerItemProxy; containerPortal = 97C146E61CF9000F007C117D; proxyType = 1; remoteGlobalIDString = F17B0000000000000000000B; remoteInfo = SudokuWatchComplication; };
 /* End PBXContainerItemProxy section */
 
 /* Begin PBXCopyFilesBuildPhase section */
@@ -62,6 +66,7 @@
 		};
 		5FC41A49F45A505C523CE217 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (7E0A3B5EE7699656994B632E, B6B518725E4736ECA3B69F26,); name = "Embed Native Extensions"; runOnlyForDeploymentPostprocessing = 0; };
 		F16A00000000000000000003 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = "$(CONTENTS_FOLDER_PATH)/Watch"; dstSubfolderSpec = 16; files = (F16A00000000000000000001,); name = "Embed Watch Content"; runOnlyForDeploymentPostprocessing = 0; };
+		F17B00000000000000000008 = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (F17B00000000000000000003,); name = "Embed Watch Complication"; runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
@@ -129,6 +134,9 @@
 		3C219DD3667D4B4A9C7200C1 /* fr */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "fr"; path = "NativeSurfaces/Localization/fr.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		0B77DA5643064ABCBC5E5566 /* de */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "de"; path = "NativeSurfaces/Localization/de.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
 		B77F1506F5FF4631B6C5FC5B /* pt-BR */ = {isa = PBXFileReference; lastKnownFileType = text.plist.strings; name = "pt-BR"; path = "NativeSurfaces/Localization/pt-BR.lproj/AppShortcuts.strings"; sourceTree = "<group>"; };
+		F17B00000000000000000004 = { isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = "SudokuWatchComplication/SudokuWatchComplication.swift"; sourceTree = "<group>"; };
+		F17B00000000000000000005 = { isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = "SudokuWatchComplication/Info.plist"; sourceTree = "<group>"; };
+		F17B00000000000000000006 = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = SudokuWatchComplication.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
 
 /* Begin PBXFrameworksBuildPhase section */
@@ -190,6 +198,8 @@
 				9D001BDA081B4025B862F66A,
 				DD1B58696E6F4FCEB1BC2269,
 				9BEB0150504A3A515E52F2C2,
+				F17B00000000000000000004,
+				F17B00000000000000000005,
 				8494E12B373A07A4AD9D8719,
 				20EED3346AF13CDBA565C6A4,
 				AD93D25A22A2F489D85C4AD6,
@@ -212,6 +222,7 @@
 			isa = PBXGroup;
 			children = (
 				CC63E3714E88220791AB352E,
+				F17B00000000000000000006,
 				13CB48D2AB799F81F9163A38,
 				C49F8D270E26BE241FAF9448,
 				97C146EE1CF9000F007C117D /* Runner.app */,
@@ -300,7 +311,8 @@
 		};
 		7FF29BF3891682EE3759FD98 = { isa = PBXNativeTarget; buildConfigurationList = 4AEE483943BEC727C8142ABB; buildPhases = (4B558BC7441D7343E84DBA21, A0C9243A221056F89F1BDE6C, 1EC948654F78B19346CEA142,); buildRules = (); dependencies = (); name = SudokuWidget; productName = SudokuWidget; productReference = 13CB48D2AB799F81F9163A38; productType = "com.apple.product-type.app-extension"; };
 		38034383BA238753FD3C86A0 = { isa = PBXNativeTarget; buildConfigurationList = 56C797F39ACCF32B2DCF995A; buildPhases = (0F20020625CC0EB14BE2FFA3, 1BFB54A99D4ACB09634FE7B6, A8306C1D75ECB08375B2A360,); buildRules = (); dependencies = (); name = SudokuShare; productName = SudokuShare; productReference = C49F8D270E26BE241FAF9448; productType = "com.apple.product-type.app-extension"; };
-		DB9F01EF9BD6DEDC954DAB3B = { isa = PBXNativeTarget; buildConfigurationList = 90F0D37DE7962DDE8D422E8F; buildPhases = (69989FC4E016AED1764D1598,E1655322DF8775A0DF672F2F,B6AAA5E0240CACC863CBE95A,); buildRules = (); dependencies = (); name = SudokuWatch; productName = SudokuWatch; productReference = CC63E3714E88220791AB352E; productType = "com.apple.product-type.application"; };
+		DB9F01EF9BD6DEDC954DAB3B = { isa = PBXNativeTarget; buildConfigurationList = 90F0D37DE7962DDE8D422E8F; buildPhases = (69989FC4E016AED1764D1598,E1655322DF8775A0DF672F2F,B6AAA5E0240CACC863CBE95A,F17B00000000000000000008,); buildRules = (); dependencies = (F17B0000000000000000000D,); name = SudokuWatch; productName = SudokuWatch; productReference = CC63E3714E88220791AB352E; productType = "com.apple.product-type.application"; };
+		F17B0000000000000000000B = { isa = PBXNativeTarget; buildConfigurationList = F17B0000000000000000000C; buildPhases = (F17B00000000000000000009, F17B0000000000000000000A,); buildRules = (); dependencies = (); name = SudokuWatchComplication; productName = SudokuWatchComplication; productReference = F17B00000000000000000006; productType = "com.apple.product-type.app-extension"; };
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -343,6 +355,7 @@
 			projectRoot = "";
 			targets = (
 				DB9F01EF9BD6DEDC954DAB3B,
+				F17B0000000000000000000B,
 				7FF29BF3891682EE3759FD98,
 				38034383BA238753FD3C86A0,
 				97C146ED1CF9000F007C117D /* Runner */,
@@ -376,6 +389,7 @@
 		1EC948654F78B19346CEA142 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (3C8D969A03F54B4F94118052, CE62F2CC02E848088A13B98E,); runOnlyForDeploymentPostprocessing = 0; };
 		A8306C1D75ECB08375B2A360 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (C2EC7720F158442696A665A5, 8548BA7D5E5B41BF83E7ACF8,); runOnlyForDeploymentPostprocessing = 0; };
 		B6AAA5E0240CACC863CBE95A = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (C3B7A3161D1D41208844884B, 1CEF029A8C9748D5B1B06918,); runOnlyForDeploymentPostprocessing = 0; };
+		F17B0000000000000000000A = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (F17B00000000000000000002,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXResourcesBuildPhase section */
 
 /* Begin PBXShellScriptBuildPhase section */
@@ -512,6 +526,7 @@
 		4B558BC7441D7343E84DBA21 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (2AFCEDEF517B96DEB12E36AD, 1E4FAED304CF738A77A34D82,); runOnlyForDeploymentPostprocessing = 0; };
 		0F20020625CC0EB14BE2FFA3 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (E4BC043E07885DE2BCC4C230, 404CD80C07B7F60C5E1B6D73,); runOnlyForDeploymentPostprocessing = 0; };
 		69989FC4E016AED1764D1598 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (B3BCB5E7261A59BAF58D2121,); runOnlyForDeploymentPostprocessing = 0; };
+		F17B00000000000000000009 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (F17B00000000000000000001,); runOnlyForDeploymentPostprocessing = 0; };
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -523,6 +538,7 @@
 		C4455D38EF08289D114B26BB = { isa = PBXTargetDependency; target = 7FF29BF3891682EE3759FD98; targetProxy = 94FB3E1436745D50AB47B120; };
 		D357912C7B179BBFA3233288 = { isa = PBXTargetDependency; target = 38034383BA238753FD3C86A0; targetProxy = 4FF7EA395B325A5C885CDDF1; };
 		F16A00000000000000000004 = { isa = PBXTargetDependency; target = DB9F01EF9BD6DEDC954DAB3B; targetProxy = F16A00000000000000000002; };
+		F17B0000000000000000000D = { isa = PBXTargetDependency; target = F17B0000000000000000000B; targetProxy = F17B00000000000000000007; };
 /* End PBXTargetDependency section */
 
 /* Begin PBXVariantGroup section */
@@ -837,9 +853,12 @@
 		94FADB7029D86687C02E487B = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuShare/SudokuShare.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuShare/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.SudokuShare; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Debug; };
 		324B25EA469E3EA8C9A9710D = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuShare/SudokuShare.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuShare/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.SudokuShare; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Release; };
 		03DE2B4856E87180B6422857 = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuShare/SudokuShare.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuShare/Info.plist; IPHONEOS_DEPLOYMENT_TARGET = 14.0; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.SudokuShare; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = iphoneos; SKIP_INSTALL = YES; SWIFT_VERSION = 5.0; TARGETED_DEVICE_FAMILY = "1,2"; }; name = Profile; };
-		BA9240CCB10F8D166184788B = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Debug; };
-		334D86115B222E5954B68CE0 = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Profile; };
-		D188DA980849FD2691619A6D = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Release; };
+		BA9240CCB10F8D166184788B = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Debug; };
+		334D86115B222E5954B68CE0 = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Profile; };
+		D188DA980849FD2691619A6D = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatch/Info.plist; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; }; name = Release; };
+		F17B0000000000000000000E = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatchComplication/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp.complication; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); }; name = Debug; };
+		F17B0000000000000000000F = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatchComplication/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp.complication; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); }; name = Release; };
+		F17B00000000000000000010 = { isa = XCBuildConfiguration; baseConfigurationReference = 96B6C841ABE78A625DB0F50F; buildSettings = { APPLICATION_EXTENSION_API_ONLY = YES; CODE_SIGN_ENTITLEMENTS = SudokuWatchComplication/WatchGroup.entitlements; CODE_SIGN_STYLE = Automatic; DEVELOPMENT_TEAM = 6B7JBM5DS9; GENERATE_INFOPLIST_FILE = NO; INFOPLIST_FILE = SudokuWatchComplication/Info.plist; PRODUCT_BUNDLE_IDENTIFIER = com.dailygrid.dailySudoku.watchkitapp.complication; PRODUCT_NAME = "$(TARGET_NAME)"; SDKROOT = watchos; SUPPORTED_PLATFORMS = "watchos watchsimulator"; WATCHOS_DEPLOYMENT_TARGET = 9.0; TARGETED_DEVICE_FAMILY = 4; SWIFT_VERSION = 5.0; SKIP_INSTALL = YES; LD_RUNPATH_SEARCH_PATHS = ("$(inherited)", "@executable_path/Frameworks", "@executable_path/../../Frameworks"); }; name = Profile; };
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -876,6 +895,7 @@
 		4AEE483943BEC727C8142ABB = { isa = XCConfigurationList; buildConfigurations = (A1C68E7CCAA648AAA06B4B53, FABD570D90C9B1B40A981BAC, 36D36F637590895E82873E12,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		56C797F39ACCF32B2DCF995A = { isa = XCConfigurationList; buildConfigurations = (94FADB7029D86687C02E487B, 324B25EA469E3EA8C9A9710D, 03DE2B4856E87180B6422857,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 		90F0D37DE7962DDE8D422E8F = { isa = XCConfigurationList; buildConfigurations = (BA9240CCB10F8D166184788B,334D86115B222E5954B68CE0,D188DA980849FD2691619A6D,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
+		F17B0000000000000000000C = { isa = XCConfigurationList; buildConfigurations = (F17B0000000000000000000E, F17B0000000000000000000F, F17B00000000000000000010,); defaultConfigurationIsVisible = 0; defaultConfigurationName = Release; };
 /* End XCConfigurationList section */
 	};
 	rootObject = 97C146E61CF9000F007C117D /* Project object */;
