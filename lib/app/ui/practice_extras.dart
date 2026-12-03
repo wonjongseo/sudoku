@@ -13,13 +13,17 @@ class SudokuGuideView extends StatelessWidget {
         (Icons.touch_app, 'surface_guide_input'),
         (Icons.lightbulb_outline, 'surface_guide_limits'),
       ])
-        Card(child: Padding(padding: const EdgeInsets.all(20), child: Row(
+        TweenAnimationBuilder<double>(
+          tween: Tween(begin: 0.0, end: 1.0),
+          duration: MediaQuery.disableAnimationsOf(context) ? Duration.zero : const Duration(milliseconds: 350),
+          builder: (context, value, child) => Opacity(opacity: value, child: Transform.translate(offset: Offset(0, (1 - value) * 8), child: child)),
+          child: Card(child: Padding(padding: const EdgeInsets.all(20), child: Row(
           children: [
             Icon(step.$1, size: 36),
             const SizedBox(width: 16),
             Expanded(child: Text(step.$2.tr)),
           ],
-        ))),
+        )))),
       const SizedBox(height: 20),
       FilledButton(onPressed: () => Navigator.pop(context, true),
         child: Text('surface_guide_practice'.tr)),
