@@ -456,13 +456,15 @@ class _AppShellState extends State<AppShell>
       return;
     }
     final today=utcDay(_dailyToday);
-    final completed=records .where((r)=>r['origin']==origin&&r['challengeDay']==today&&r['won']==true).firstOrNull;
+    final matches=records.where((r)=>r['origin']==origin&&r['challengeDay']==today).toList();
+    final successes=matches.where((r)=>r['won']==true).toList();
+    final completed=successes.isEmpty?null:successes.first;
     if(completed!=null){
       final code=_recordCode(completed);
       if(code!=null)await _replayCode(code);
       return;
     }
-    final prior=records.where((r)=>r['origin']==origin&&r['challengeDay']==today).firstOrNull;
+    final prior=matches.isEmpty?null:matches.first;
     final difficulty=prior==null
         ? (seasonal?Difficulty.values[1+(_dailyToday.month~/4)%2]:recommendedDifficulty(records))
         : Difficulty.values.firstWhere((d)=>d.name==prior['difficulty'],orElse:()=>Difficulty.medium);
