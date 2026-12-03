@@ -87,7 +87,7 @@ class ChallengeStats extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final heat = mistakeHeat(records);
-    final peak = heat.fold<int>(0, math.max);
+    final peak = heat.fold<int>(0, (a,b) => math.max(a,b));
     final colors = Theme.of(context).colorScheme;
     final season = now.month == 12 || now.month == 1;
     return Card(child: Padding(padding: const EdgeInsets.all(12), child: Column(
@@ -144,4 +144,24 @@ Future<XFile> calendarShareCard(DateTime month, Set<String> wins, String title,
     if(bytes==null)throw StateError('Image encoding failed');
     return XFile.fromData(bytes.buffer.asUint8List(),mimeType:'image/png',name:'daily-sudoku-calendar.png');
   } finally {image.dispose();picture.dispose();}
+}
+
+class HintExplanation extends StatefulWidget {
+  const HintExplanation({super.key, required this.explanation, required this.location, required this.answer});
+  final String explanation, location, answer;
+  @override
+  State<HintExplanation> createState() => _HintExplanationState();
+}
+
+class _HintExplanationState extends State<HintExplanation> {
+  bool revealed = false;
+  @override
+  Widget build(BuildContext context) => SingleChildScrollView(child:
+    Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      Text(widget.explanation),
+      const SizedBox(height: 8),
+      Text(widget.location),
+      if (revealed) Text(widget.answer) else
+        TextButton(onPressed: () => setState(() => revealed = true), child: Text('surface_reveal_step'.tr)),
+    ]));
 }
