@@ -80,3 +80,11 @@
 - [x] API 23 호환 날짜/알림 조회, Wear 릴리스 서명 설정 공유, MethodChannel 정리.
 - [x] 번역 생성·정적 검사 및 언어 해석 회귀 테스트 코드 추가. 생성 리소스 검사 통과.
 - [ ] Flutter analyze/test, Android phone/Wear 및 iOS 타깃 컴파일, 실기기 언어/화면 검수 및 실제 서명/광고 테스트. 현 작업 환경에서 모바일 SDK 사용 불가.
+
+
+### 앱 아이콘 전체 영역 활용 (2026-12-03, SPEC.md §24)
+
+- [x] 기존 브랜드 색상·기호 유지, iOS/iPadOS 및 Android 런처 아이콘의 스도쿠 보드 확대.
+- [x] Android API 26+ 적응형 아이콘 및 웹/PWA 아이콘 적용, 편집용 SVG 원본 유지.
+- [x] 아이콘 PNG 크기·불투명 여부·리소스 참조 정적 검사.
+- [ ] 실제 iPhone/iPad/Android 런처 마스크 및 스토어 빌드 검증.

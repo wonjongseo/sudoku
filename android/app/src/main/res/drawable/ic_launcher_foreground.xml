@@ -1,0 +1,17 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- 108dp adaptive layers; the central 66dp safe circle contains all marks. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp"
+    android:viewportWidth="1536" android:viewportHeight="1536">
+    <path android:pathData="M606,0 V1536 M930,0 V1536 M0,606 H1536 M0,930 H1536"
+        android:strokeColor="#4B7869" android:strokeWidth="18"
+        android:fillColor="#00000000" />
+    <path android:fillColor="#116A5A"
+        android:pathData="M528,476 A52,52 0,1 1,424 476 A52,52 0,1 1,528 476 Z M1112,476 A52,52 0,1 1,1008 476 A52,52 0,1 1,1112 476 Z M1112,768 A52,52 0,1 1,1008 768 A52,52 0,1 1,1112 768 Z M528,1060 A52,52 0,1 1,424 1060 A52,52 0,1 1,528 1060 Z" />
+    <path android:fillColor="#118871"
+        android:pathData="M716,674 H820 Q862,674 862,716 V820 Q862,862 820,862 H716 Q674,862 674,820 V716 Q674,674 716,674 Z" />
+    <path android:pathData="M711,769 L750,808 L826,728"
+        android:strokeColor="#FFFFFF" android:strokeWidth="30"
+        android:strokeLineCap="round" android:strokeLineJoin="round"
+        android:fillColor="#00000000" />
+</vector>

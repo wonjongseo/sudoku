@@ -1,8 +1,8 @@
 # 스도쿠 앱 제품 사양서 (SPEC.md)
 
 - 작성일: 2026-12-01 (JST)
-- 문서 버전: 1.4
-- 최종 갱신: 2026-12-02 (JST)
+- 문서 버전: 1.5
+- 최종 갱신: 2026-12-03 (JST)
 - 사양의 단일 기준 파일: 루트 `SPEC.md` (이전 `PRODUCT_SPECIFICATION.md`에서 통합)
 - 변경 기준: `main` / [`5a7a1fbc`](https://github.com/wonjongseo/sudoku/commit/5a7a1fbca5338dc5f198dfe6a201d6568f7906c7) — 기존 제품 사양 반영 커밋; 이번 신규 네이티브 기능은 §21–22 코드 반영
 - 프로젝트: [wonjongseo/sudoku](https://github.com/wonjongseo/sudoku)
@@ -592,6 +592,7 @@ Android의 잠금화면 위젯은 OS·기기·호스트 제공 여부에 의존�
 
 | 1.3 | 2026-12-01 | 데일리 로컬 알림, 9×9 빠른 게임, 목표/업적, 기록 필터 및 결과 이미지 공유 추가; §22 참조 |
 | 1.4 | 2026-12-02 | 9개 언어 신규 UI·네이티브 번역, 시스템/지역 locale 해석, Android 최소 OS·Wear 서명·채널 정리; §23 참조 |
+| 1.5 | 2026-12-03 | 앱 아이콘의 퍼즐 보드를 화면 전체에 가깝게 확대하고 Android 적응형 아이콘 및 웹 리소스를 통일; §24 참조 |
 
 ## 21. 네이티브 성장 기능 1차 통합 (2026-12-01)
 
@@ -693,3 +694,13 @@ flutter build apk --release --dart-define=ADMOB_TEST_MODE=true
 # macOS (iOS)
 flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 ```
+
+
+## 24. 앱 아이콘 전체 영역 활용 (2026-12-03, 코드 반영)
+
+- 기존 짙은 청록·민트 색상, 3×3 격자, 네 점 및 중앙 체크 표시의 브랜드 디자인 유지. 1024px 원본의 보드 너비를 약 67%에서 95.3%(976px)로 확대하고 두꺼운 바깥 여백은 24px 테두리로 줄인다.
+- iPhone/iPad 및 App Store용 모든 기존 AppIcon PNG를 해당 규격의 불투명 RGB 이미지로 교체. 모서리는 운영체제 마스크에 맡기며 이미지 자체에 투명 모서리를 넣지 않는다.
+- Android: 기존 5가지 해상도별 레거시 런처 PNG 교체. API 26+ 적응형 아이콘에 민트색 배경, 전체 영역의 그리드 및 중앙 안전 영역 내 네 점·체크를 사용한다. 런처의 원형·둥근 사각형 등 마스크는 OS/제조사가 결정한다.
+- 웹: 일반/마스커블 PWA 아이콘 및 favicon을 동일 디자인으로 교체. 마스커블 아이콘은 표시 요소를 중앙 안전 영역에 배치한다. 독립 watchOS/Wear OS 아이콘 및 별도 워치 타깃 설정은 변경하지 않는다.
+- 편집 가능한 원본은 `assets/branding/app_icon.svg`, `assets/branding/app_icon_maskable.svg`에 유지. 런타임 의존성은 추가하지 않으며 앱 이름, 광고 ID, 프로젝트 설정, 게임/저장 기능은 변경하지 않는다.
+- 검증: iOS 카탈로그의 파일 규격, Android 밀도별 PNG 크기, 웹 manifest 크기, RGB/불투명 여부, 적응형 아이콘 XML 참조 및 디자인 원본 검사를 수행한다. 실제 iPhone/iPad/Android 런처 표시 및 스토어 빌드는 별도 검증한다.
