@@ -1,2 +1,3 @@
 "CFBundleDisplayName" = "デイリースドク";
 "NSCameraUsageDescription" = "数独パズルのQRコードを読み取ります。カメラ画像は保存されません。";
+"NSLocalNetworkUsageDescription" = "信頼できる同じWi-Fiに2台を接続し、部屋コードを共有します。サーバーやアカウントは不要です。";
