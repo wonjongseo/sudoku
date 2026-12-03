@@ -144,7 +144,14 @@ class SudokuWidget : AppWidgetProvider() {
             views.setTextViewText(R.id.widget_daily, localized.getString(R.string.native_daily))
             views.setTextViewText(R.id.widget_resume, localized.getString(R.string.native_resume))
             views.setTextViewText(R.id.widget_status, localized.getString(status))
-            views.setTextViewText(R.id.widget_streak, if (valid) "${localized.getString(R.string.native_streak)}: ${snapshot.optInt("streak")}" else "")
+            val week = snapshot.optJSONArray("weekCompleted")
+            val marks = if (week != null && week.length() == 7)
+                (0 until 7).joinToString(" ") { if (week.optBoolean(it)) "●" else "○" } else ""
+            val total = snapshot.optInt("normalTotal")
+            val progress = if (total > 0 && snapshot.optBoolean("normal"))
+                " · ${snapshot.optInt("normalCorrect").coerceIn(0, total)}/$total" else ""
+            views.setTextViewText(R.id.widget_streak, if (valid)
+                "${localized.getString(R.string.native_streak)}: ${snapshot.optInt("streak")}$progress\n$marks" else "")
             val routes = mapOf(R.id.widget_daily to "daily", R.id.widget_resume to "resumeNormal", R.id.widget_quiz to "micro")
             for ((view, route) in routes) {
                 val pending = PendingIntent.getActivity(context, 0, NativeSurfaces.routeIntent(context, route),
