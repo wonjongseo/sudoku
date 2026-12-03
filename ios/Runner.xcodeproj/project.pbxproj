@@ -35,7 +35,7 @@
 		F9817B66359243939AA7EA74 /* AppShortcuts.strings in Resources */ = {isa = PBXBuildFile; fileRef = DD1B58696E6F4FCEB1BC2269 /* AppShortcuts.strings */; };
 		F16A00000000000000000001 = { isa = PBXBuildFile; fileRef = CC63E3714E88220791AB352E; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		F17B00000000000000000001 = { isa = PBXBuildFile; fileRef = F17B00000000000000000004; };
-		F17B00000000000000000002 = { isa = PBXBuildFile; fileRef = 3A8025533484485DBF3B125A; };
+		F17B00000000000000000002 /* Localizable.strings in Resources */ = {isa = PBXBuildFile; fileRef = 3A8025533484485DBF3B125A /* Localizable.strings */; };
 		F17B00000000000000000003 = { isa = PBXBuildFile; fileRef = F17B00000000000000000006; settings = { ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 /* End PBXBuildFile section */
 
