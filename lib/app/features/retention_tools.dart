@@ -16,7 +16,7 @@ bool withinRecordPeriod(Map<String, dynamic> record, int days, DateTime now) {
 /// A conservative, deterministic recommendation using recent classic results.
 Difficulty recommendedDifficulty(List<Map<String, dynamic>> records) {
   final recent = records.where((r) => r['origin'] != 'quick' &&
-      r['origin'] != 'import' && r['origin'] != 'replay' &&
+      r['origin'] != 'import' && r['origin'] != 'replay' && r['origin'] != 'timed' && r['origin'] != 'endless' &&
       r['practiceMode'] != true && r['dailyDate'] == null).take(5).toList();
   if (recent.isEmpty) return Difficulty.easy;
   final name = recent.first['difficulty'];
