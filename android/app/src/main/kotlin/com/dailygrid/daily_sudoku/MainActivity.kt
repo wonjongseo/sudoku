@@ -14,6 +14,7 @@ import org.json.JSONObject
 class MainActivity : FlutterActivity() {
     private var surfaceChannel: MethodChannel? = null
     private var reminderRequest: Pair<Int, MethodChannel.Result>? = null
+    private var backupRequest: MethodChannel.Result? = null
 
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
@@ -39,6 +40,22 @@ class MainActivity : FlutterActivity() {
                             result.success(false)
                         } catch (_: SecurityException) {
                             result.success(false)
+                        }
+                    }
+                }
+                "pickBackup" -> {
+                    if (backupRequest != null) result.error("busy", "Picker busy", null)
+                    else {
+                        backupRequest = result
+                        try {
+                            startActivityForResult(Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                                addCategory(Intent.CATEGORY_OPENABLE)
+                                type = "*/*"
+                                putExtra(Intent.EXTRA_MIME_TYPES, arrayOf("application/json", "text/plain", "application/octet-stream"))
+                            }, 319)
+                        } catch (_: Exception) {
+                            backupRequest = null
+                            result.error("picker", "Cannot open picker", null)
                         }
                     }
                 }
@@ -70,11 +87,41 @@ class MainActivity : FlutterActivity() {
         }
     }
 
+    @Deprecated("Activity result is routed by FlutterActivity")
+    override fun onActivityResult(requestCode: Int, resultCode: Int, data: Intent?) {
+        super.onActivityResult(requestCode, resultCode, data)
+        if (requestCode != 319) return
+        val request = backupRequest ?: return
+        backupRequest = null
+        val uri = data?.data
+        if (resultCode != RESULT_OK || uri == null) { request.success(null); return }
+        Thread {
+            try {
+                val bytes = contentResolver.openInputStream(uri)?.use { input ->
+                    val output = java.io.ByteArrayOutputStream()
+                    val chunk = ByteArray(8192)
+                    while (true) {
+                        val n = input.read(chunk)
+                        if (n < 0) break
+                        if (output.size() + n > 16 * 1024 * 1024) throw java.io.IOException("Backup too large")
+                        output.write(chunk, 0, n)
+                    }
+                    output.toByteArray()
+                } ?: throw java.io.IOException("Cannot read backup")
+                runOnUiThread { request.success(bytes) }
+            } catch (_: Exception) {
+                runOnUiThread { request.error("backup", "Cannot read backup", null) }
+            }
+        }.start()
+    }
+
     override fun cleanUpFlutterEngine(flutterEngine: FlutterEngine) {
         surfaceChannel?.setMethodCallHandler(null)
         surfaceChannel = null
         reminderRequest?.second?.success(false)
         reminderRequest = null
+        backupRequest?.success(null)
+        backupRequest = null
         super.cleanUpFlutterEngine(flutterEngine)
     }
 
