@@ -3207,6 +3207,12 @@ class _AppShellState extends State<AppShell>
   );
   Widget _achievementCard() {
     final stats = GrowthProgress(records, _dailyToday);
+    final weekStart = _dailyToday.subtract(Duration(days: _dailyToday.weekday - 1));
+    final thisWeek = stats.dailyDates.where((d) => d.compareTo(utcDay(weekStart)) >= 0).length;
+    final monthGoal = (stats.monthTotal * .8).ceil();
+    final seasonal = _dailyToday.month == 12 || _dailyToday.month == 1;
+    final seasonStart = DateTime.utc(_dailyToday.month == 12 ? _dailyToday.year : _dailyToday.year - 1, 12);
+    final seasonWins = <String>{for (final r in records) if (r['won'] == true && r['mistakes'] == 0 && r['dailyDate'] is String && stats.dailyDates.contains(r['dailyDate']) && (r['dailyDate'] as String).compareTo(utcDay(seasonStart)) >= 0) r['dailyDate'] as String};
     final badges = [
       ('first', Icons.emoji_events, 'surface_first'.tr),
       ('clean', Icons.check_circle, 'surface_clean'.tr),
@@ -3235,6 +3241,20 @@ class _AppShellState extends State<AppShell>
               onSelected: (_) { setState(() => _weeklyGoal = goal); unawaited(_save()); },
             ),
           ]),
+          const SizedBox(height: 8),
+          Text('${'surface_week_challenge'.tr} · $thisWeek/$_weeklyGoal'),
+          LinearProgressIndicator(value: (thisWeek / _weeklyGoal).clamp(0.0, 1.0)),
+          if (thisWeek >= _weeklyGoal) Text('surface_goal_done'.tr),
+          const SizedBox(height: 8),
+          Text('${'surface_month_challenge'.tr} · ${stats.month}/$monthGoal'),
+          LinearProgressIndicator(value: (stats.month / monthGoal).clamp(0.0, 1.0)),
+          if (stats.month >= monthGoal) Text('surface_goal_done'.tr),
+          if (seasonal) ...[
+            const SizedBox(height: 8),
+            Text('${'surface_season_goal'.tr} · ${seasonWins.length}/10'),
+            LinearProgressIndicator(value: (seasonWins.length / 10).clamp(0.0, 1.0)),
+            if (seasonWins.length >= 10) Text('surface_goal_done'.tr),
+          ],
           const SizedBox(height: 8),
           Wrap(spacing: 6, runSpacing: 6, children: [
             for (final badge in badges)
