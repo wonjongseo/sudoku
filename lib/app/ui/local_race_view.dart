@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 import 'dart:math';
+import 'dart:typed_data';
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
@@ -84,6 +85,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   String? room, pin, error;
   bool host = false, busy = false, started = false, disposed = false, ended = false, preparing = false;
   int selected = 0, peerCorrect = 0;
+  int generation = 0;
   int? ownFinish, peerFinish;
   int get total => puzzle?.where((n)=>n==0).length ?? 0;
   int get correct => puzzle == null ? 0 : List.generate(81, (i)=>i)
@@ -97,6 +99,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     }
   }
   void _end(String? reason) {
+    generation++;
     ended = true;
     deadline?.cancel(); ticker?.cancel(); clock.stop();
     final s=server;server=null;if(s!=null)unawaited(s.close());
@@ -117,6 +120,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   Future<void> _host() async {
     if(busy||started)return;
     setState((){_reset();busy=true;host=true;});
+    final attempt = ++generation;
     try {
       final interfaces=await NetworkInterface.list(type:InternetAddressType.IPv4);
       final ips=interfaces.expand((i)=>i.addresses).where((ip)=>privateIpv4(ip.address)).toList();
@@ -124,11 +128,11 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       final generated=await compute(_racePuzzle,Random.secure().nextInt(1<<31));
       final code=PuzzleCode.encode(generated,Difficulty.easy);
       final decoded=await compute(_decodeRace,code);
-      if(!mounted||ended)return;
+      if(!mounted||ended||attempt!=generation)return;
       puzzle=decoded.$1;solution=decoded.$2;
       pin=Random.secure().nextInt(1000000).toString().padLeft(6,'0');
       final opened=await ServerSocket.bind(ips.first,0);
-      if(!mounted||ended){await opened.close();return;}
+      if(!mounted||ended||attempt!=generation){await opened.close();return;}
       server=opened;
       setState(()=>room='${ips.first.address}:${opened.port}:$pin');
       _timeout(const Duration(minutes:3));
@@ -137,7 +141,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
         _attach(socket);
         _timeout(const Duration(seconds:20));
       },onError:(Object _)=>_end('surface_race_closed'));
-    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+    }catch(_){if(mounted&&!ended&&attempt==generation)_end('surface_race_error');}
   }
   Future<void> _join() async {
     if(busy||started)return;
@@ -148,23 +152,25 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       setState(()=>error='surface_race_error');return;
     }
     setState((){_reset();busy=true;});
+    final attempt = ++generation;
     try {
       final socket=await Socket.connect(parts[0],port,timeout:const Duration(seconds:10));
-      if(!mounted||ended){socket.destroy();return;}
+      if(!mounted||ended||attempt!=generation){socket.destroy();return;}
       _attach(socket);_timeout(const Duration(seconds:20));
       wire?.send({'type':'join','pin':parts[2]});
-    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+    }catch(_){if(mounted&&!ended&&attempt==generation)_end('surface_race_error');}
   }
   void _attach(Socket socket) {
     wire=_Wire(socket,_message,(){if(!ended)_end('surface_race_closed');});
   }
   Future<void> _prepare(String code) async {
+    final attempt = generation;
     try {
       final decoded=await compute(_decodeRace,code);
-      if(!mounted||ended)return;
+      if(!mounted||ended||attempt!=generation)return;
       puzzle=decoded.$1;solution=decoded.$2;
       wire?.send({'type':'ready'});
-    }catch(_){if(mounted&&!ended)_end('surface_race_error');}
+    }catch(_){if(mounted&&!ended&&attempt==generation)_end('surface_race_error');}
   }
   void _message(Map<String,dynamic> msg) {
     if(ended||!mounted)return;
