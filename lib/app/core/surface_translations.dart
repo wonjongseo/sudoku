@@ -209,6 +209,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'Automatic iCloud merge',
     'surface_cloud_auto_help':
         'Merge when returning to the app outside a game, at most every five minutes. Local conflicts are kept.',
+    'surface_locale_name': 'English',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -402,6 +403,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'iCloud 자동 병합',
     'surface_cloud_auto_help':
         '게임 중이 아닐 때 앱으로 돌아오면 5분 간격으로 병합합니다. 충돌 시 기존 데이터를 유지합니다.',
+    'surface_locale_name': '한국어',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -588,6 +590,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_loss': '相手の勝利',
     'surface_cloud_auto': 'iCloud自動統合',
     'surface_cloud_auto_help': 'ゲーム中でない時にアプリへ戻ると、5分間隔で統合します。競合時は端末内データを優先します。',
+    'surface_locale_name': '日本語',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -770,6 +773,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_loss': '对手获胜',
     'surface_cloud_auto': 'iCloud自动合并',
     'surface_cloud_auto_help': '非游戏状态返回应用时合并，间隔至少五分钟。冲突时保留本地数据。',
+    'surface_locale_name': '简体中文',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -952,6 +956,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_loss': '對手獲勝',
     'surface_cloud_auto': 'iCloud自動合併',
     'surface_cloud_auto_help': '非遊戲狀態返回應用時合併，間隔至少五分鐘。衝突時保留本機資料。',
+    'surface_locale_name': '繁體中文',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -1168,6 +1173,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'Fusión automática de iCloud',
     'surface_cloud_auto_help':
         'Combina al volver a la app fuera de una partida, como máximo cada cinco minutos. Conserva los datos locales.',
+    'surface_locale_name': 'Español',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -1387,6 +1393,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'Fusion iCloud automatique',
     'surface_cloud_auto_help':
         'Fusionne au retour dans l’app hors partie, au maximum toutes les cinq minutes. Les données locales priment.',
+    'surface_locale_name': 'Français',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -1603,6 +1610,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'Automatische iCloud-Zusammenführung',
     'surface_cloud_auto_help':
         'Beim Zurückkehren zur App außerhalb eines Spiels zusammenführen, höchstens alle fünf Minuten. Lokale Daten haben Vorrang.',
+    'surface_locale_name': 'Deutsch',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -1819,6 +1827,7 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_cloud_auto': 'Mesclagem automática do iCloud',
     'surface_cloud_auto_help':
         'Mescla ao voltar ao app fora de uma partida, no máximo a cada cinco minutos. Mantém os dados locais.',
+    'surface_locale_name': 'Português (Brasil)',
   },
 };
 // dart format on

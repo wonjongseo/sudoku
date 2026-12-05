@@ -8,13 +8,6 @@ extension DifficultyLabel on Difficulty {
     Difficulty.expert => 'expert',
   };
 
-  String get label => switch (this) {
-    Difficulty.easy => '하',
-    Difficulty.medium => '중',
-    Difficulty.hard => '상',
-    Difficulty.expert => '최상',
-  };
-
   String get englishLabel => switch (this) {
     Difficulty.easy => 'Easy',
     Difficulty.medium => 'Medium',

@@ -8,6 +8,7 @@ import xml.etree.ElementTree as ET
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
+subprocess.run([sys.executable, str(ROOT / 'tool/check_no_korean_hardcoding.py')], check=True)
 subprocess.run([sys.executable, str(ROOT / 'tool/generate_localizations.py'), '--check'], check=True)
 with (ROOT / 'tool/localization_catalog.tsv').open(encoding='utf-8') as source:
     rows = list(csv.DictReader(source, delimiter='\t'))

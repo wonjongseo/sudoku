@@ -3,6 +3,12 @@ import 'package:get/get.dart';
 import 'surface_translations.dart';
 
 class AppTranslations extends Translations {
+  /// Endonyms stay in their own language so users can always find their locale.
+  static Map<String, String> get languageNames => {
+    for (final entry in surfaceTranslations.entries)
+      entry.key: entry.value['surface_locale_name']!,
+  };
+
   static bool supports(String language) =>
       language == 'system' || _all.containsKey(language);
   /// GetX expects exact region keys; normalize system variants explicitly.
