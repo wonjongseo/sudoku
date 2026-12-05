@@ -3656,17 +3656,12 @@ class _AppShellState extends State<AppShell>
         decoration: InputDecoration(labelText: 'language'.tr),
         items: [
           DropdownMenuItem(value: 'system', child: Text('systemLanguage'.tr)),
-          ...const [
-            ('en', 'English'),
-            ('ko', '한국어'),
-            ('ja', '日本語'),
-            ('zh_CN', '简体中文'),
-            ('zh_TW', '繁體中文'),
-            ('es', 'Español'),
-            ('fr', 'Français'),
-            ('de', 'Deutsch'),
-            ('pt_BR', 'Português (Brasil)'),
-          ].map((e) => DropdownMenuItem(value: e.$1, child: Text(e.$2))),
+          ...AppTranslations.languageNames.entries.map(
+            (entry) => DropdownMenuItem(
+              value: entry.key,
+              child: Text(entry.value),
+            ),
+          ),
         ],
         onChanged: (v) {
           if (v == null) return;

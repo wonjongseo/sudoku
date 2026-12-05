@@ -1,0 +1,16 @@
+name: Korean hardcoding audit
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  korean-literal-audit:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Scan all tracked runtime source files
+        run: python3 tool/check_no_korean_hardcoding.py
+      - name: Verify generated localization data
+        run: python3 tool/generate_localizations.py --check
