@@ -30,6 +30,9 @@
 "native_day" = "日期";
 "native_answer" = "答案";
 "native_camera" = "扫描数独谜题二维码，不会保存相机图像。";
+"native_message_compose" = "将谜题添加到信息";
+"native_message_empty" = "请先在应用中开始普通谜题。";
+"native_message_ready" = "分享当前谜题。由您选择发送。";
 "Today's Sudoku" = "今日谜题";
 "Resume Sudoku" = "继续谜题";
 "Daily puzzle" = "每日数独";

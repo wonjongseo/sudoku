@@ -30,6 +30,9 @@
 "native_day" = "Día";
 "native_answer" = "Respuesta";
 "native_camera" = "Escanea códigos QR de sudoku. No se guardan imágenes de la cámara.";
+"native_message_compose" = "Añadir sudoku al mensaje";
+"native_message_empty" = "Inicia primero un sudoku normal en la app.";
+"native_message_ready" = "Comparte tu sudoku actual. Tú decides cuándo enviarlo.";
 "Today's Sudoku" = "Puzle de hoy";
 "Resume Sudoku" = "Continuar sudoku";
 "Daily puzzle" = "Sudoku diario";

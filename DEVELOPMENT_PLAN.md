@@ -117,7 +117,7 @@
 - [x] 신규 35문구 9개 언어 및 iOS 로컬 네트워크 권한 번역.
 - [ ] 전체 Flutter analyze/test 및 Android/iOS/Wear/Watch 빌드, 성능 및 회귀 검증.
 - [ ] OCR 원근/회전 보정과 인식 정확도, 세부 성장 그래프·기술별 약점, 시즌 테마와 영구 업적, 추가 스마트 난이도 로직.
-- [ ] iPad/폴더블/Mac/Chromebook 전용 최적화, Bluetooth 연결, App Clip, iMessage, Game Center/Play Games.
+- [ ] iPad/폴더블/Mac/Chromebook 전용 최적화 및 Bluetooth 대전. App Clip/iMessage는 2026-12-05 타깃·빌드 항목을 아래 최신 절에서 갱신.
 - [ ] 앱 스토어 링크, Watch 아이콘·서명·App Group, 상품 등록 및 결제/복원·환불 정책 검증.
 
 [x]는 코드 반영만 뜻하며 새 기능 전체의 정상 작동 보장이 아니다. SPEC §26의 제한과 미구현 범위를 우선한다.
@@ -154,3 +154,27 @@
 - [x] 9개 언어 카탈로그 및 현지화 단위 테스트, 추적 파일 한국어 검사 도구와 독립 CI 추가.
 - [x] 전체 추적 파일 CI 검사 성공 (47480160847): 94개/13,993줄, 한국어 하드코딩 0건, 번역 생성물 58개 일치.
 - [ ] Flutter analyze/test 및 실제 9개 언어 화면 전환 검증.
+
+
+## 2026-12-05 — 계정 없는 체험·메시지 공유 및 통합 검증
+
+- 오프라인 App Clip 체험 타깃 `com.wonjongseo.sudoku.SudokuClip` 추가: 매일 한 칸 4×4, 저장된 하루 완료, 로그인·광고·결제·서버 불필요. Apple 기본 App Clip 링크/스토어 연결 및 개발자 계정 capability/프로비저닝 설정은 App Store Connect에서 완료해야 한다.
+- iMessage 공유 확장 추가: SQLite 스냅샷에 공개 가능한 SDK1 퍼즐 코드를 싣고, 사용자가 메시지 입력창에 삽입한 뒤 직접 전송한다. 수신자는 코드 문자열을 앱에서 가져와 재사용 가능. 사용자 퍼즐 판독·리플레이형 메시지 미구현.
+- 전문 변형 및 4×4/6×6/대각선 연습 저장을 SQLite 원본에 이전. 백업 v2에는 허용된 연습 슬롯과 퍼즐 데이터를 포함하며 v1 읽기 호환, 검증 후 원자 병합, 구매 권한 제외. 손상된 로컬 연습 저장은 그대로 보존하고 내보내기에서는 제외한다.
+- Wear OS Tile의 Guava 의존성 보완. 전문가 퍼즐 4종 유일해/제약 검증기와 CI 단계 추가. 난이도 4×100, 전문가 4×100, 엔진 4×100 표본을 실행한다.
+- 검증: Flutter analyze 통과, Flutter 자동 테스트 92개 통과, Android phone+Wear APK 및 debug AAB 빌드 통과, 9개 언어 및 하드코딩 검사 통과. App Clip/iMessage는 generic iOS device SDK 개별 빌드 통과. Runner 통합 로컬 빌드는 Watch asset compile에 필요한 watchOS Simulator runtime이 현재 Xcode 환경에 없어 실패했다(대상 산출물 중복/cycle 오류는 해결). macOS Flutter 앱 debug 빌드 통과. IAP/광고/리마인더의 macOS 제공은 없음. Apple 확장 서명·스토어 및 OS 실기기 배포 검증은 별도.
+- Game Center/Play Games 기능은 승인 범위에 포함. 보유 계정이나 서버 비용은 차단 요인이 아니다. 기존 스토어 등록 앱의 서비스 활성화, 업적·리더보드 정의, Play Games 게임 서비스/OAuth 연결값은 콘솔에서 확인이 필요하다. 계정 콘솔에 접근할 수 없는 현재 환경에서 설정/ID/순위 기준을 읽지 못해 임의로 만들지 않고 연결 전제조건으로 남긴다. App Clip 기본 경험과 호출 도메인 또한 App Store Connect 설정/실서명이 필요하며 새 호스팅을 전제하지 않는다.
+
+### 계정 없는 Apple 체험·공유 통합 (2026-12-05)
+
+- [x] App Clip 오프라인 일일 미니 퍼즐 앱 타깃과 직접 실행 scheme
+- [x] iMessage 퍼즐 코드 작성 확장, 앱 snapshot 기반, 사용자가 직접 전송
+- [x] 전문/미니 변형 SQLite 저장 이관 및 검증된 v2 백업, v1 가져오기 호환
+- [x] Wear OS Guava 의존성, 전문 퍼즐 400 표본 검증 도구, CI 실행 연결
+- [ ] 기존 Apple/Google 개발자 콘솔에서 서비스 활성화, 업적/리더보드·순위 정의, Play Games/OAuth 연결값 확인 후 코드 연결
+- [ ] App Store Connect App Clip 기본 경험/호출 URL·기존 보유 도메인/프로비저닝 및 메시지 확장 배포 검수
+- [ ] Play Console의 기존 앱/게임 프로젝트에 Play Games 서비스 및 OAuth 클라이언트 연결 후 검증
+- [x] iOS Runner에 App Clip/Message 타깃 내장, Widget/Share/Watch 기존 embed 유지, generic iOS device SDK 개별 컴파일 (2026-12-05 재검증; 통합 Runner 로컬 빌드는 watchOS Simulator runtime 부재로 미확인)
+- [ ] Apple 확장 실기기 서명·아카이브 및 App Store Connect 호출 도메인/기본 경험 설정
+- [x] Mac debug 앱 컴파일, Android debug APK·debug AAB 빌드
+- [ ] Watch/Wear 실기기, OS 공유 흐름, 스토어 샌드박스 검증

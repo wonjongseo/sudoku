@@ -30,6 +30,9 @@
 "native_day" = "日付";
 "native_answer" = "答え";
 "native_camera" = "数独パズルのQRコードを読み取ります。カメラ画像は保存されません。";
+"native_message_compose" = "メッセージに問題を追加";
+"native_message_empty" = "先にアプリで通常の問題を開始してください。";
+"native_message_ready" = "現在の問題を共有します。送信はご自身で選択してください。";
 "Today's Sudoku" = "今日のパズル";
 "Resume Sudoku" = "続きから";
 "Daily puzzle" = "今日の数独";

@@ -39,8 +39,9 @@ Set<String> dailyWins(List<Map<String, dynamic>> records) => {
 int dailyStreak(List<Map<String, dynamic>> records, {DateTime? now}) {
   final wins = dailyWins(records);
   var date = (now ?? DateTime.now()).toUtc();
-  if (!wins.contains(utcDay(date)))
+  if (!wins.contains(utcDay(date))) {
     date = date.subtract(const Duration(days: 1));
+  }
   var count = 0;
   while (wins.contains(utcDay(date))) {
     count++;

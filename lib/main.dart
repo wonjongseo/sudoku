@@ -53,7 +53,9 @@ class _SudokuAppState extends State<SudokuApp> with WidgetsBindingObserver {
     theme: AppThemes.light,
     darkTheme: AppThemes.dark,
     locale: localeCode == 'system'
-        ? AppTranslations.resolveLocale(WidgetsBinding.instance.platformDispatcher.locales)
+        ? AppTranslations.resolveLocale(
+            WidgetsBinding.instance.platformDispatcher.locales,
+          )
         : appLocale(localeCode),
     localizationsDelegates: GlobalMaterialLocalizations.delegates,
     supportedLocales: const [

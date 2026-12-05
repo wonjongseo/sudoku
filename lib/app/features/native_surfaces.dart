@@ -4,8 +4,14 @@ import 'package:flutter/services.dart';
 class NativeSurfaces {
   static const _channel = MethodChannel('daily_sudoku/surface');
   static const routes = {
-    'home', 'daily', 'resumeNormal', 'records', 'academy', 'micro',
-    'microAnswer', 'import',
+    'home',
+    'daily',
+    'resumeNormal',
+    'records',
+    'academy',
+    'micro',
+    'microAnswer',
+    'import',
   };
   String? _lastSnapshot;
 
@@ -87,7 +93,9 @@ String normalizeExternalPuzzle(String text) {
   final input = text.trim();
   if (input.startsWith('SDK1:')) return input;
   // Preserve dots as blank cells rather than dropping them.
-  final digits = input.replaceAll(RegExp(r'[\s|+\-,]'), '').replaceAll('.', '0');
+  final digits = input
+      .replaceAll(RegExp(r'[\s|+\-,]'), '')
+      .replaceAll('.', '0');
   if (RegExp(r'^[0-9]{81}$').hasMatch(digits)) {
     return 'SDK1:medium:$digits';
   }

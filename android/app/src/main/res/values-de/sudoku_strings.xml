@@ -31,4 +31,7 @@
     <string name="native_day">Tag</string>
     <string name="native_answer">Antwort</string>
     <string name="native_camera">Sudoku-QR-Codes scannen. Kamerabilder werden nicht gespeichert.</string>
+    <string name="native_message_compose">Rätsel zur Nachricht hinzufügen</string>
+    <string name="native_message_empty">Starte zuerst ein normales Rätsel in der App.</string>
+    <string name="native_message_ready">Teile dein aktuelles Rätsel. Du entscheidest, wann du sendest.</string>
 </resources>

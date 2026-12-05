@@ -2,13 +2,18 @@
 const timedLimitSeconds = 600;
 
 bool listEqualsInt(Object? a, List<int> b) =>
-    a is List && a.length == b.length &&
+    a is List &&
+    a.length == b.length &&
     List.generate(b.length, (i) => a[i] == b[i]).every((v) => v);
 
 bool numberComplete(List<int> board, List<int> solution, int digit) =>
-    digit >= 1 && digit <= 9 &&
-    List.generate(board.length, (i) => i)
-        .where((i) => board[i] == digit && solution[i] == digit).length == 9;
+    digit >= 1 &&
+    digit <= 9 &&
+    List.generate(
+          board.length,
+          (i) => i,
+        ).where((i) => board[i] == digit && solution[i] == digit).length ==
+        9;
 
 double gridLineWidth(String style, bool major) => switch (style) {
   'soft' => major ? 1.3 : .45,
@@ -25,13 +30,21 @@ int endlessRun(List<Map<String, dynamic>> records) {
   return count;
 }
 
-int? personalBest(List<Map<String, dynamic>> records, String difficulty, String? origin) {
+int? personalBest(
+  List<Map<String, dynamic>> records,
+  String difficulty,
+  String? origin,
+) {
   final mode = origin ?? 'normal';
   int? best;
   for (final r in records) {
-    if (r['won'] != true || r['difficulty'] != difficulty ||
-        (r['origin'] ?? 'normal') != mode || r['practiceMode'] == true ||
-        r['seconds'] is! int) continue;
+    if (r['won'] != true ||
+        r['difficulty'] != difficulty ||
+        (r['origin'] ?? 'normal') != mode ||
+        r['practiceMode'] == true ||
+        r['seconds'] is! int) {
+      continue;
+    }
     final seconds = r['seconds'] as int;
     if (best == null || seconds < best) best = seconds;
   }

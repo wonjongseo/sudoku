@@ -1,5 +1,7 @@
-import '../lib/app/core/enums/difficulty.dart';
-import '../lib/app/sudoku/engine/sudoku_engine.dart';
+// ignore_for_file: avoid_print
+
+import 'package:daily_sudoku/app/core/enums/difficulty.dart';
+import 'package:daily_sudoku/app/sudoku/engine/sudoku_engine.dart';
 
 void main(List<String> args) {
   final samples = args.isEmpty ? 100 : int.parse(args.first);

@@ -206,12 +206,18 @@ class GameOverView extends StatelessWidget {
                         TextButton(
                           key: const ValueKey('lossPuzzleCode'),
                           onPressed: onPuzzleCode,
-                          child: Text('puzzleCode'.tr, textAlign: TextAlign.center),
+                          child: Text(
+                            'puzzleCode'.tr,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                         TextButton(
                           key: const ValueKey('lossRecords'),
                           onPressed: onRecords,
-                          child: Text('records'.tr, textAlign: TextAlign.center),
+                          child: Text(
+                            'records'.tr,
+                            textAlign: TextAlign.center,
+                          ),
                         ),
                       ],
                     ),
@@ -372,7 +378,8 @@ class _MascotPainter extends CustomPainter {
     }
 
     final blink = (1 - (progress - .39).abs() / .055)
-        .clamp(0.0, 1.0).toDouble();
+        .clamp(0.0, 1.0)
+        .toDouble();
     fill.color = ink;
     for (final x in [72.0, 108.0]) {
       canvas.drawOval(
@@ -385,14 +392,8 @@ class _MascotPainter extends CustomPainter {
       );
     }
     fill.color = const Color(0xffeda493);
-    canvas.drawOval(
-      const Rect.fromLTWH(55, 111, 15, 8),
-      fill,
-    );
-    canvas.drawOval(
-      const Rect.fromLTWH(110, 111, 15, 8),
-      fill,
-    );
+    canvas.drawOval(const Rect.fromLTWH(55, 111, 15, 8), fill);
+    canvas.drawOval(const Rect.fromLTWH(110, 111, 15, 8), fill);
     line.color = ink;
     final mouth = Path()
       ..moveTo(82, 121)
@@ -421,10 +422,30 @@ class _MascotPainter extends CustomPainter {
         final radius = 7 * glow;
         final path = Path()
           ..moveTo(star.dx, star.dy - radius)
-          ..quadraticBezierTo(star.dx + 1, star.dy - 1, star.dx + radius, star.dy)
-          ..quadraticBezierTo(star.dx + 1, star.dy + 1, star.dx, star.dy + radius)
-          ..quadraticBezierTo(star.dx - 1, star.dy + 1, star.dx - radius, star.dy)
-          ..quadraticBezierTo(star.dx - 1, star.dy - 1, star.dx, star.dy - radius)
+          ..quadraticBezierTo(
+            star.dx + 1,
+            star.dy - 1,
+            star.dx + radius,
+            star.dy,
+          )
+          ..quadraticBezierTo(
+            star.dx + 1,
+            star.dy + 1,
+            star.dx,
+            star.dy + radius,
+          )
+          ..quadraticBezierTo(
+            star.dx - 1,
+            star.dy + 1,
+            star.dx - radius,
+            star.dy,
+          )
+          ..quadraticBezierTo(
+            star.dx - 1,
+            star.dy - 1,
+            star.dx,
+            star.dy - radius,
+          )
           ..close();
         canvas.drawPath(path, fill);
       }

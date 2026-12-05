@@ -32,7 +32,6 @@ class _DailyStore extends LocalStore {
   @override
   Future<bool> microSolved(String day) async => false;
 
-
   @override
   Future<List<Map<String, dynamic>>> loadRecords() async => [...history];
 
@@ -79,11 +78,7 @@ void main() {
       GetMaterialApp(
         translations: AppTranslations(),
         locale: const Locale('en'),
-        home: AppShell(
-          onTheme: (_) {},
-          onLocale: (_) {},
-          dailyClock: clock,
-        ),
+        home: AppShell(onTheme: (_) {}, onLocale: (_) {}, dailyClock: clock),
       ),
     );
     await tester.pumpAndSettle();
@@ -122,73 +117,80 @@ void main() {
     'frames': [game.puzzle, won ? game.solution : game.board],
   };
 
-  testWidgets('calendar resumes a saved date, opens completed result and replay', (
+  testWidgets(
+    'calendar resumes a saved date, opens completed result and replay',
+    (tester) async {
+      final saved = makeGame()..dailyDate = '2026-11-27';
+      final store = _DailyStore(saved, [
+        record('2026-11-28', true, saved),
+        record('2026-11-29', false, saved),
+      ]);
+      final other = makeGame()..dailyDate = '2026-11-26';
+      store.otherSlots['daily:2026-11-26'] = other;
+      await launch(tester, store, () => DateTime.utc(2026, 11, 29, 20));
+      await tester.tap(find.text('Records').last);
+      await tester.pumpAndSettle();
+      await revealCalendar(tester);
+      // Future dates are rendered but not tappable.
+      expect(tester.widget<InkWell>(day('2026-11-30')).onTap, isNull);
+      expect(
+        find.descendant(
+          of: day('2026-11-28'),
+          matching: find.byIcon(Icons.check),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: day('2026-11-29'),
+          matching: find.byIcon(Icons.close),
+        ),
+        findsOneWidget,
+      );
+      await tapDay(tester, '2026-11-28');
+      expect(find.byKey(const ValueKey('dailyResultDialog')), findsOneWidget);
+      expect(find.text('Time: 02:11'), findsOneWidget);
+      await tester.tap(find.byKey(const ValueKey('dailyResultReplay')));
+      await tester.pumpAndSettle();
+      expect(find.byType(ReplayPage), findsOneWidget);
+      await tester.pageBack();
+      await tester.pumpAndSettle();
+
+      // Switching dates resumes independent sessions without replacement.
+      await tapDay(tester, '2026-11-26');
+      expect(store.saved, same(other));
+      await tester.tap(find.text('Records').last);
+      await tester.pumpAndSettle();
+      await tapDay(tester, '2026-11-27');
+      expect(find.byKey(const ValueKey('sudokuBoard')), findsOneWidget);
+      expect(store.saved, same(saved));
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pump();
+    },
+  );
+
+  testWidgets('open home and calendar update across UTC midnight', (
     tester,
   ) async {
-    final saved = makeGame()..dailyDate = '2026-11-27';
-    final store = _DailyStore(saved, [
-      record('2026-11-28', true, saved),
-      record('2026-11-29', false, saved),
-    ]);
-    final other = makeGame()..dailyDate = '2026-11-26';
-    store.otherSlots['daily:2026-11-26'] = other;
-    await launch(tester, store, () => DateTime.utc(2026, 11, 29, 20));
-    await tester.tap(find.text('Records').last);
-    await tester.pumpAndSettle();
-    await revealCalendar(tester);
-    // Future dates are rendered but not tappable.
-    expect(tester.widget<InkWell>(day('2026-11-30')).onTap, isNull);
-    expect(
-      find.descendant(
-        of: day('2026-11-28'),
-        matching: find.byIcon(Icons.check),
-      ),
-      findsOneWidget,
-    );
-    expect(
-      find.descendant(
-        of: day('2026-11-29'),
-        matching: find.byIcon(Icons.close),
-      ),
-      findsOneWidget,
-    );
-    await tapDay(tester, '2026-11-28');
-    expect(
-      find.byKey(const ValueKey('dailyResultDialog')),
-      findsOneWidget,
-    );
-    expect(find.text('Time: 02:11'), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('dailyResultReplay')));
-    await tester.pumpAndSettle();
-    expect(find.byType(ReplayPage), findsOneWidget);
-    await tester.pageBack();
-    await tester.pumpAndSettle();
-
-    // Switching dates resumes independent sessions without replacement.
-    await tapDay(tester, '2026-11-26');
-    expect(store.saved, same(other));
-    await tester.tap(find.text('Records').last);
-    await tester.pumpAndSettle();
-    await tapDay(tester, '2026-11-27');
-    expect(find.byKey(const ValueKey('sudokuBoard')), findsOneWidget);
-    expect(store.saved, same(saved));
-    expect(tester.takeException(), isNull);
-    await tester.pumpWidget(const SizedBox.shrink());
-    await tester.pump();
-  });
-
-  testWidgets('open home and calendar update across UTC midnight', (tester) async {
     var now = DateTime.utc(2026, 11, 30, 23, 59, 59);
-    final store = _DailyStore(null, [
-      record('2026-11-30', true, makeGame()),
-    ]);
+    final store = _DailyStore(null, [record('2026-11-30', true, makeGame())]);
     await launch(tester, store, () => now);
     final daily = find.byKey(const ValueKey('homeDailyChallenge'));
-    expect(find.descendant(of: daily, matching: find.text('Daily challenge completed')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: daily,
+        matching: find.text('Daily challenge completed'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('2026-11-30 · UTC'), findsOneWidget);
     now = DateTime.utc(2026, 12, 1);
     await tester.pump(const Duration(seconds: 1));
-    expect(find.descendant(of: daily, matching: find.text('Daily challenge')), findsOneWidget);
+    expect(
+      find.descendant(of: daily, matching: find.text('Daily challenge')),
+      findsOneWidget,
+    );
     expect(find.text('2026-12-01 · UTC'), findsOneWidget);
     await tester.tap(find.text('Records').last);
     await tester.pumpAndSettle();

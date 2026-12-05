@@ -30,6 +30,9 @@
 "native_day" = "Jour";
 "native_answer" = "Réponse";
 "native_camera" = "Scanner les codes QR de sudoku. Les images de la caméra ne sont pas conservées.";
+"native_message_compose" = "Ajouter la grille au message";
+"native_message_empty" = "Commencez une grille normale dans l’app.";
+"native_message_ready" = "Partagez votre grille actuelle. Vous choisissez quand envoyer.";
 "Today's Sudoku" = "Grille du jour";
 "Resume Sudoku" = "Reprendre le sudoku";
 "Daily puzzle" = "Sudoku du jour";

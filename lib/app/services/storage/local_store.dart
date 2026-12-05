@@ -3,6 +3,7 @@ import 'package:path/path.dart' as p;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:sqflite/sqflite.dart';
 import '../../data/models/game_state.dart';
+import '../../features/variant_save.dart';
 import '../../core/enums/difficulty.dart';
 import '../../sudoku/engine/sudoku_engine.dart';
 
@@ -112,56 +113,91 @@ class LocalStore {
     try {
       final prefs = await SharedPreferences.getInstance();
       await db.transaction((txn) async {
+        // Copy existing practice saves once; keep originals for recovery.
+        final variantMigration = await txn.query(
+          'kv',
+          where: 'key = ?',
+          whereArgs: ['variant_migration'],
+        );
+        if (variantMigration.isEmpty) {
+          for (final key in VariantSave.keys) {
+            final value = prefs.getString(key);
+            if (value != null) {
+              await txn.insert('kv', {
+                'key': key,
+                'value': value,
+              }, conflictAlgorithm: ConflictAlgorithm.ignore);
+            }
+          }
+          await txn.insert('kv', {'key': 'variant_migration', 'value': '1'});
+        }
         final migrated = await txn.query(
           'kv',
           where: 'key = ?',
           whereArgs: ['migrated'],
         );
         if (migrated.isEmpty) {
-        for (final entry in {
-          'active': 'active_game_v1',
-          'settings': 'user_settings_v1',
-        }.entries) {
-          final value = prefs.getString(entry.value);
-          if (value != null) {
-            await txn.insert('kv', {
-              'key': entry.key,
-              'value': value,
+          for (final entry in {
+            'active': 'active_game_v1',
+            'settings': 'user_settings_v1',
+          }.entries) {
+            final value = prefs.getString(entry.value);
+            if (value != null) {
+              await txn.insert('kv', {
+                'key': entry.key,
+                'value': value,
+              }, conflictAlgorithm: ConflictAlgorithm.ignore);
+            }
+          }
+          final legacy = prefs.getStringList('game_records_v1') ?? [];
+          for (var i = 0; i < legacy.length; i++) {
+            Map<String, dynamic> record;
+            try {
+              record = jsonDecode(legacy[i]) as Map<String, dynamic>;
+              if (!_validRecord(record)) continue;
+            } catch (_) {
+              // Retain the original preferences for recovery.
+              continue;
+            }
+            await txn.insert('records', {
+              'id': 'legacy-$i',
+              'date': record['date'] as String,
+              'payload': legacy[i],
             }, conflictAlgorithm: ConflictAlgorithm.ignore);
           }
-        }
-        final legacy = prefs.getStringList('game_records_v1') ?? [];
-        for (var i = 0; i < legacy.length; i++) {
-          Map<String, dynamic> record;
-          try {
-            record = jsonDecode(legacy[i]) as Map<String, dynamic>;
-            if (!_validRecord(record)) continue;
-          } catch (_) {
-            // Retain the original preferences for recovery.
-            continue;
-          }
-          await txn.insert('records', {
-            'id': 'legacy-$i',
-            'date': record['date'] as String,
-            'payload': legacy[i],
-          }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        }
-        await txn.insert('kv', {'key': 'migrated', 'value': '1'});
+          await txn.insert('kv', {'key': 'migrated', 'value': '1'});
         }
         // Preserve the legacy last-active value and copy the ongoing game once.
-        final slotMigration = await txn.query('kv', where: 'key = ?', whereArgs: ['slot_migration']);
+        final slotMigration = await txn.query(
+          'kv',
+          where: 'key = ?',
+          whereArgs: ['slot_migration'],
+        );
         if (slotMigration.isEmpty) {
-          final legacy = await txn.query('kv', where: 'key = ?', whereArgs: ['active']);
+          final legacy = await txn.query(
+            'kv',
+            where: 'key = ?',
+            whereArgs: ['active'],
+          );
           if (legacy.isNotEmpty) {
             try {
               final raw = legacy.first['value'] as String;
-              final game = GameState.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+              final game = GameState.fromJson(
+                jsonDecode(raw) as Map<String, dynamic>,
+              );
               if (game.status == 'playing') {
-                await txn.insert('kv', {'key': 'slot:${slotFor(game)}', 'value': raw}, conflictAlgorithm: ConflictAlgorithm.ignore);
+                await txn.insert('kv', {
+                  'key': 'slot:${slotFor(game)}',
+                  'value': raw,
+                }, conflictAlgorithm: ConflictAlgorithm.ignore);
               }
-            } on FormatException { /* Original is retained. */ }
-              on TypeError { /* Original is retained. */ }
-              on ArgumentError { /* Original is retained. */ }
+            } on FormatException {
+              /* Original is retained. */
+            } on TypeError {
+              /* Original is retained. */
+            } on ArgumentError {
+              /* Original is retained. */
+            }
           }
           await txn.insert('kv', {'key': 'slot_migration', 'value': '1'});
         }
@@ -208,7 +244,15 @@ class LocalStore {
 
   static String slotFor(GameState state) => state.dailyDate != null
       ? 'daily:${state.dailyDate}'
-      : const ['quick', 'endless', 'timed', 'personal', 'season'].contains(state.origin) ? state.origin! : 'normal';
+      : const [
+          'quick',
+          'endless',
+          'timed',
+          'personal',
+          'season',
+        ].contains(state.origin)
+      ? state.origin!
+      : 'normal';
 
   Future<void> saveGame(GameState state) {
     final saved = jsonEncode(state.toJson());
@@ -216,9 +260,15 @@ class LocalStore {
     final playing = state.status == 'playing';
     return _write(() async {
       await (await _db).transaction((txn) async {
-        await txn.insert('kv', {'key': 'active', 'value': saved}, conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('kv', {
+          'key': 'active',
+          'value': saved,
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
         if (playing) {
-          await txn.insert('kv', {'key': key, 'value': saved}, conflictAlgorithm: ConflictAlgorithm.replace);
+          await txn.insert('kv', {
+            'key': key,
+            'value': saved,
+          }, conflictAlgorithm: ConflictAlgorithm.replace);
         } else {
           await txn.delete('kv', where: 'key = ?', whereArgs: [key]);
         }
@@ -226,16 +276,23 @@ class LocalStore {
     });
   }
 
-  Future<GameState?> loadGame() async => _decodeGame(await _get('active'), 'active');
+  Future<GameState?> loadGame() async =>
+      _decodeGame(await _get('active'), 'active');
 
   Future<Map<String, GameState>> loadSlots() async {
     await _writes;
-    final rows = await (await _db).query('kv', where: 'key LIKE ?', whereArgs: ['slot:%']);
+    final rows = await (await _db).query(
+      'kv',
+      where: 'key LIKE ?',
+      whereArgs: ['slot:%'],
+    );
     final slots = <String, GameState>{};
     for (final row in rows) {
       final key = row['key'] as String;
       final state = await _decodeGame(row['value'] as String, key);
-      if (state != null && state.status == 'playing' && key == 'slot:${slotFor(state)}') {
+      if (state != null &&
+          state.status == 'playing' &&
+          key == 'slot:${slotFor(state)}') {
         slots[slotFor(state)] = state;
       }
     }
@@ -268,7 +325,10 @@ class LocalStore {
           state.mistakes < 0 ||
           state.hints < 0 ||
           state.elapsedSeconds < 0) {
-        await _put((key == 'active' ? 'active_recovery' : 'recovery:$key'), value);
+        await _put(
+          (key == 'active' ? 'active_recovery' : 'recovery:$key'),
+          value,
+        );
         return null;
       }
       // Prune malformed old snapshots without discarding a valid active game.
@@ -291,13 +351,20 @@ class LocalStore {
       state.redoStack = state.redoStack.where(validSnapshot).toList();
       return state;
     } catch (_) {
-      await _put((key == 'active' ? 'active_recovery' : 'recovery:$key'), value);
+      await _put(
+        (key == 'active' ? 'active_recovery' : 'recovery:$key'),
+        value,
+      );
       return null;
     }
   }
 
   Future<void> clearGame() => _write(() async {
-    await (await _db).delete('kv', where: 'key = ? OR key LIKE ?', whereArgs: ['active', 'slot:%']);
+    await (await _db).delete(
+      'kv',
+      where: 'key = ? OR key LIKE ?',
+      whereArgs: ['active', 'slot:%'],
+    );
   });
 
   Future<void> finishGame(GameState state, Map<String, Object?> record) async {
@@ -311,7 +378,11 @@ class LocalStore {
           'date': record['date'],
           'payload': payload,
         }, conflictAlgorithm: ConflictAlgorithm.ignore);
-        await txn.delete('kv', where: 'key = ?', whereArgs: ['slot:${slotFor(state)}']);
+        await txn.delete(
+          'kv',
+          where: 'key = ?',
+          whereArgs: ['slot:${slotFor(state)}'],
+        );
         // Keep the result for next launch, atomically with its history record.
         await txn.insert('kv', {
           'key': 'active',
@@ -321,6 +392,19 @@ class LocalStore {
     });
   }
 
+  Future<String?> loadVariant(String key) async {
+    if (!VariantSave.keys.contains(key)) throw ArgumentError.value(key);
+    await _writes;
+    final db = await _db;
+    final rows = await db.query('kv', where: 'key = ?', whereArgs: [key]);
+    return rows.isEmpty ? null : rows.first['value'] as String;
+  }
+
+  Future<void> saveVariant(String key, String value) {
+    if (!VariantSave.keys.contains(key)) throw ArgumentError.value(key);
+    return _put(key, value);
+  }
+
   static const backupLimit = 16 * 1024 * 1024;
 
   /// Export only game data. No ads, purchase entitlements, or private files.
@@ -328,41 +412,94 @@ class LocalStore {
     await _writes;
     final db = await _db;
     final data = await db.transaction((txn) async {
-      final slots = await txn.query('kv',
-          where: 'key LIKE ? OR key LIKE ?', whereArgs: ['slot:%', 'micro:%']);
+      final slots = await txn.query(
+        'kv',
+        where: 'key LIKE ? OR key LIKE ?',
+        whereArgs: ['slot:%', 'micro:%'],
+      );
+      final variants = <Map<String, Object?>>[];
+      for (final key in VariantSave.keys) {
+        final rows = await txn.query('kv', where: 'key = ?', whereArgs: [key]);
+        if (rows.isEmpty) continue;
+        try {
+          VariantSave.validate(key, rows.first['value'] as String);
+          variants.add(rows.first);
+        } on FormatException {
+          // Preserve damaged local saves but exclude them from portable data.
+        }
+      }
       final history = <Map<String, Object?>>[];
       for (final row in await txn.query('records')) {
         try {
-          final record = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
-          if (_validRecord(record)) history.add({...row, 'payload': jsonEncode(_safeReplay(record))});
-        } catch (_) { /* Keep corrupt local data untouched, omit from portable backup. */ }
+          final record =
+              jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+          if (_validRecord(record)) {
+            history.add({...row, 'payload': jsonEncode(_safeReplay(record))});
+          }
+        } catch (_) {
+          /* Keep corrupt local data untouched, omit from portable backup. */
+        }
       }
-      final settings = await txn.query('kv', where: 'key = ?', whereArgs: ['settings']);
-      final prefs = settings.isEmpty ? <String, dynamic>{} :
-          jsonDecode(settings.first['value'] as String) as Map<String, dynamic>;
+      final settings = await txn.query(
+        'kv',
+        where: 'key = ?',
+        whereArgs: ['settings'],
+      );
+      final prefs = settings.isEmpty
+          ? <String, dynamic>{}
+          : jsonDecode(settings.first['value'] as String)
+                as Map<String, dynamic>;
       return jsonEncode({
-        'format': 'daily-sudoku-backup', 'version': 1,
-        'slots': slots, 'records': history,
-        'favorites': (prefs['favorites'] as List? ?? const []).whereType<String>().toList(),
+        'format': 'daily-sudoku-backup',
+        'version': 2,
+        'variants': variants,
+        'slots': slots,
+        'records': history,
+        'favorites': (prefs['favorites'] as List? ?? const [])
+            .whereType<String>()
+            .toList(),
       });
     });
-    if (utf8.encode(data).length > backupLimit) throw const FormatException('Backup too large');
+    if (utf8.encode(data).length > backupLimit) {
+      throw const FormatException('Backup too large');
+    }
     return data;
   }
 
   /// Validate before a single transaction. Local conflicts always win.
   Future<void> mergeBackup(String input) async {
-    if (utf8.encode(input).length > backupLimit) throw const FormatException('Backup too large');
+    if (utf8.encode(input).length > backupLimit) {
+      throw const FormatException('Backup too large');
+    }
     final data = jsonDecode(input);
-    if (data is! Map<String, dynamic> || data['format'] != 'daily-sudoku-backup' ||
-        data['version'] != 1 || data['slots'] is! List ||
-        data['records'] is! List || data['favorites'] is! List) {
+    if (data is! Map<String, dynamic> ||
+        data['format'] != 'daily-sudoku-backup' ||
+        ![1, 2].contains(data['version']) ||
+        (data['version'] == 2 && data['variants'] is! List) ||
+        data['slots'] is! List ||
+        data['records'] is! List ||
+        data['favorites'] is! List) {
       throw const FormatException('Invalid backup');
     }
     bool dayValid(String day) {
       final d = DateTime.tryParse('${day}T00:00:00Z');
-      return d != null && day.length == 10 &&
+      return d != null &&
+          day.length == 10 &&
           d.toIso8601String().substring(0, 10) == day;
+    }
+
+    final variants = <Map<String, Object?>>[];
+    final seenVariants = <String>{};
+    for (final row
+        in (data['version'] == 2 ? data['variants'] as List : const [])) {
+      if (row is! Map ||
+          row['key'] is! String ||
+          row['value'] is! String ||
+          !seenVariants.add(row['key'] as String)) {
+        throw const FormatException('Invalid variant row');
+      }
+      VariantSave.validate(row['key'] as String, row['value'] as String);
+      variants.add({'key': row['key'], 'value': row['value']});
     }
     final slots = <Map<String, Object?>>[];
     final seenSlots = <String>{};
@@ -371,31 +508,53 @@ class LocalStore {
         throw const FormatException('Invalid backup slot');
       }
       final key = row['key'] as String, value = row['value'] as String;
-      if (!seenSlots.add(key)) throw const FormatException('Duplicate backup slot');
+      if (!seenSlots.add(key)) {
+        throw const FormatException('Duplicate backup slot');
+      }
       if (key.startsWith('micro:')) {
-        if (!dayValid(key.substring(6)) || value != '1') throw const FormatException('Invalid mini result');
+        if (!dayValid(key.substring(6)) || value != '1') {
+          throw const FormatException('Invalid mini result');
+        }
       } else {
-        final state = GameState.fromJson(jsonDecode(value) as Map<String, dynamic>);
-        if (state.status != 'playing' || key != 'slot:${slotFor(state)}' ||
+        final state = GameState.fromJson(
+          jsonDecode(value) as Map<String, dynamic>,
+        );
+        if (state.status != 'playing' ||
+            key != 'slot:${slotFor(state)}' ||
             (state.dailyDate != null && !dayValid(state.dailyDate!)) ||
-            state.puzzle.length != 81 || state.board.length != 81 ||
-            state.solution.length != 81 || state.notes.length != 81 ||
-            state.excluded.length != 81 || !SudokuEngine.isValidPartial(state.puzzle) ||
+            state.puzzle.length != 81 ||
+            state.board.length != 81 ||
+            state.solution.length != 81 ||
+            state.notes.length != 81 ||
+            state.excluded.length != 81 ||
+            !SudokuEngine.isValidPartial(state.puzzle) ||
             !SudokuEngine.isComplete(state.solution) ||
             SudokuEngine.countSolutions(state.puzzle) != 1 ||
-            state.mistakes < 0 || state.hints < 0 || state.bonusHints < 0 ||
-            state.elapsedSeconds < 0 || state.selected < 0 || state.selected > 80 ||
+            state.mistakes < 0 ||
+            state.hints < 0 ||
+            state.bonusHints < 0 ||
+            state.elapsedSeconds < 0 ||
+            state.selected < 0 ||
+            state.selected > 80 ||
             state.hints > state.hintLimit ||
             state.mistakeLimitReached ||
             state.board.any((v) => v < 0 || v > 9) ||
             state.notes.any((r) => r.any((v) => v < 1 || v > 9)) ||
             state.excluded.any((r) => r.any((v) => v < 1 || v > 9)) ||
-            List.generate(81, (i) => i).any((i) => state.puzzle[i] != 0 &&
-                (state.puzzle[i] != state.solution[i] || state.board[i] != state.puzzle[i]))) {
+            List.generate(81, (i) => i).any(
+              (i) =>
+                  state.puzzle[i] != 0 &&
+                  (state.puzzle[i] != state.solution[i] ||
+                      state.board[i] != state.puzzle[i]),
+            )) {
           throw const FormatException('Invalid game');
         }
         for (final snap in [...state.undoStack, ...state.redoStack]) {
-          final copy = GameState.fromJson({...state.toJson(), 'undoStack': [], 'redoStack': []});
+          final copy = GameState.fromJson({
+            ...state.toJson(),
+            'undoStack': [],
+            'redoStack': [],
+          });
           copy.restoreBoard(snap, autoNotes: false);
         }
       }
@@ -404,41 +563,79 @@ class LocalStore {
     final history = <Map<String, Object?>>[];
     final seenIds = <String>{};
     for (final row in data['records'] as List) {
-      if (row is! Map || row['id'] is! String || row['date'] is! String ||
-          row['payload'] is! String) throw const FormatException('Invalid history');
+      if (row is! Map ||
+          row['id'] is! String ||
+          row['date'] is! String ||
+          row['payload'] is! String) {
+        throw const FormatException('Invalid history');
+      }
       final id = row['id'] as String;
-      final record = jsonDecode(row['payload'] as String) as Map<String, dynamic>;
-      if (id.isEmpty || id.length > 256 || !seenIds.add(id) || !_validRecord(record) ||
+      final record =
+          jsonDecode(row['payload'] as String) as Map<String, dynamic>;
+      if (id.isEmpty ||
+          id.length > 256 ||
+          !seenIds.add(id) ||
+          !_validRecord(record) ||
           row['date'] != record['date'] ||
-          (record['dailyDate'] != null && (record['dailyDate'] is! String ||
-              !dayValid(record['dailyDate'] as String)))) throw const FormatException('Invalid record');
-      history.add({'id': id, 'date': row['date'], 'payload': jsonEncode(_safeReplay(record))});
+          (record['dailyDate'] != null &&
+              (record['dailyDate'] is! String ||
+                  !dayValid(record['dailyDate'] as String)))) {
+        throw const FormatException('Invalid record');
+      }
+      history.add({
+        'id': id,
+        'date': row['date'],
+        'payload': jsonEncode(_safeReplay(record)),
+      });
     }
     final favorites = <String>{};
     for (final value in data['favorites'] as List) {
-      if (value is! String || !RegExp(r'^SDK1:(easy|medium|hard|expert):[0-9]{81}$').hasMatch(value)) {
+      if (value is! String ||
+          !RegExp(
+            r'^SDK1:(easy|medium|hard|expert):[0-9]{81}$',
+          ).hasMatch(value)) {
         throw const FormatException('Invalid favorite');
       }
       final puzzle = value.split(':').last.split('').map(int.parse).toList();
-      if (!SudokuEngine.isValidPartial(puzzle) || !puzzle.contains(0) ||
-          SudokuEngine.countSolutions(puzzle) != 1) throw const FormatException('Invalid favorite');
+      if (!SudokuEngine.isValidPartial(puzzle) ||
+          !puzzle.contains(0) ||
+          SudokuEngine.countSolutions(puzzle) != 1) {
+        throw const FormatException('Invalid favorite');
+      }
       favorites.add(value);
     }
     await _write(() async {
       await (await _db).transaction((txn) async {
-        for (final row in slots) {
-          await txn.insert('kv', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+        for (final row in [...slots, ...variants]) {
+          await txn.insert(
+            'kv',
+            row,
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
         }
         for (final row in history) {
-          await txn.insert('records', row, conflictAlgorithm: ConflictAlgorithm.ignore);
+          await txn.insert(
+            'records',
+            row,
+            conflictAlgorithm: ConflictAlgorithm.ignore,
+          );
         }
-        final rows = await txn.query('kv', where: 'key = ?', whereArgs: ['settings']);
-        final prefs = rows.isEmpty ? <String, dynamic>{} :
-            jsonDecode(rows.first['value'] as String) as Map<String, dynamic>;
-        favorites.addAll((prefs['favorites'] as List? ?? const []).whereType<String>());
+        final rows = await txn.query(
+          'kv',
+          where: 'key = ?',
+          whereArgs: ['settings'],
+        );
+        final prefs = rows.isEmpty
+            ? <String, dynamic>{}
+            : jsonDecode(rows.first['value'] as String) as Map<String, dynamic>;
+        favorites.addAll(
+          (prefs['favorites'] as List? ?? const []).whereType<String>(),
+        );
         prefs['favorites'] = favorites.toList();
-        await txn.insert('kv', {'key': 'settings', 'value': jsonEncode(prefs)},
-            conflictAlgorithm: ConflictAlgorithm.replace);
+        await txn.insert('kv', {
+          'key': 'settings',
+          'value': jsonEncode(prefs),
+        }, conflictAlgorithm: ConflictAlgorithm.replace);
       });
     });
   }

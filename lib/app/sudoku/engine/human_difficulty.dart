@@ -193,8 +193,7 @@ class SudokuDifficultyGenerator {
       final groups = [0, 1, 2]..shuffle(random);
       return [
         for (final group in groups)
-          for (final offset in ([0, 1, 2]..shuffle(random)))
-            group * 3 + offset,
+          for (final offset in ([0, 1, 2]..shuffle(random))) group * 3 + offset,
       ];
     }
 
@@ -240,7 +239,10 @@ SudokuHint? _advancedStep(List<Set<int>> options) {
           if (changes.isNotEmpty) {
             return SudokuHint(
               technique: HintTechnique.xWing,
-              cells: [for (final r in [a, b]) for (final c in covers) index(r, c)],
+              cells: [
+                for (final r in [a, b])
+                  for (final c in covers) index(r, c),
+              ],
               value: n,
               explanationKey: 'hintXWing',
               eliminations: changes,

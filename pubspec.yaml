@@ -49,6 +49,8 @@ dependencies:
 
 dev_dependencies:
   sqflite_common_ffi: 2.3.6
+  # sqflite_common_ffi 2.3.6 uses the sqlite3 2.x dynamic library API.
+  sqlite3: ^2.9.0
   flutter_test:
     sdk: flutter
 

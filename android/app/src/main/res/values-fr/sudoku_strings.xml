@@ -31,4 +31,7 @@
     <string name="native_day">Jour</string>
     <string name="native_answer">Réponse</string>
     <string name="native_camera">Scanner les codes QR de sudoku. Les images de la caméra ne sont pas conservées.</string>
+    <string name="native_message_compose">Ajouter la grille au message</string>
+    <string name="native_message_empty">Commencez une grille normale dans l’app.</string>
+    <string name="native_message_ready">Partagez votre grille actuelle. Vous choisissez quand envoyer.</string>
 </resources>

@@ -31,4 +31,7 @@
     <string name="native_day">Dia</string>
     <string name="native_answer">Resposta</string>
     <string name="native_camera">Escaneie códigos QR de sudoku. As imagens da câmera não são armazenadas.</string>
+    <string name="native_message_compose">Adicionar sudoku à mensagem</string>
+    <string name="native_message_empty">Inicie primeiro um sudoku normal no aplicativo.</string>
+    <string name="native_message_ready">Compartilhe seu sudoku atual. Você decide quando enviar.</string>
 </resources>

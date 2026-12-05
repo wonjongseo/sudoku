@@ -107,7 +107,9 @@ void main() {
     ) async {
       await launch(tester, size, scale: 1.6);
       expect(find.text('Mistakes'), findsOneWidget);
-      final boardSize = tester.getSize(find.byKey(const ValueKey('sudokuBoard')));
+      final boardSize = tester.getSize(
+        find.byKey(const ValueKey('sudokuBoard')),
+      );
       expect(boardSize.width, closeTo(boardSize.height, .01));
       if (size.width < 700) {
         expect(boardSize.width, closeTo(size.width - 8, .01));
@@ -159,8 +161,14 @@ void main() {
             expect(screen.contains(rect.center), isTrue);
             expect(homeRect.contains(rect.center), isTrue);
           }
-          expect(tester.getCenter(import).dx, greaterThan(tester.getCenter(header).dx));
-          expect(tester.getCenter(import).dy, closeTo(tester.getCenter(header).dy, 1));
+          expect(
+            tester.getCenter(import).dx,
+            greaterThan(tester.getCenter(header).dx),
+          );
+          expect(
+            tester.getCenter(import).dy,
+            closeTo(tester.getCenter(header).dy, 1),
+          );
           final cards = [
             for (final difficulty in ['easy', 'medium', 'hard', 'expert'])
               tester.getRect(find.byKey(ValueKey('difficulty-$difficulty'))),
@@ -266,9 +274,7 @@ void main() {
     await tester.tap(expert);
     await tester.pumpAndSettle();
     expect(
-      find.text(
-        'Start a new puzzle? Current progress will be replaced.',
-      ),
+      find.text('Start a new puzzle? Current progress will be replaced.'),
       findsOneWidget,
     );
     await tester.tap(find.widgetWithText(TextButton, 'Cancel'));
@@ -316,12 +322,14 @@ void main() {
     final calls = <String>[];
     observeHaptics(tester, calls);
     final initial = store.saved.selected;
-    final next = List.generate(81, (i) => i).firstWhere(
-      (i) => i != initial && store.saved.puzzle[i] == 0,
-    );
+    final next = List.generate(
+      81,
+      (i) => i,
+    ).firstWhere((i) => i != initial && store.saved.puzzle[i] == 0);
     Finder cell(int i) => find.byKey(ValueKey('sudokuCell-$i'));
     BoxDecoration? outline(int i) =>
-        tester.widget<Container>(cell(i)).foregroundDecoration as BoxDecoration?;
+        tester.widget<Container>(cell(i)).foregroundDecoration
+            as BoxDecoration?;
     expect((outline(initial)!.border as Border).isUniform, isTrue);
     expect(outline(next), isNull);
     await tester.ensureVisible(cell(next));
@@ -401,8 +409,9 @@ void main() {
         tester.widget<Container>(cell(target)).decoration! as BoxDecoration;
     Border outline() =>
         (tester.widget<Container>(cell(target)).foregroundDecoration!
-                as BoxDecoration)
-            .border! as Border;
+                    as BoxDecoration)
+                .border!
+            as Border;
     expect(bg().color, const Color(0xffffdfe3));
     expect(outline().top.color, const Color(0xffd22740));
     expect(outline().top.width, 3.0);
@@ -414,9 +423,10 @@ void main() {
       boardSize,
     );
 
-    final other = List.generate(81, (i) => i).firstWhere(
-      (i) => i != target && store.saved.puzzle[i] == 0,
-    );
+    final other = List.generate(
+      81,
+      (i) => i,
+    ).firstWhere((i) => i != target && store.saved.puzzle[i] == 0);
     await tester.ensureVisible(cell(other));
     await tester.tap(cell(other));
     await tester.pumpAndSettle();
@@ -544,9 +554,10 @@ void main() {
     final before = [...store.saved.board];
     final logical = SudokuEngine.findHint(before);
     expect(logical, isNotNull);
-    final alternatives = List.generate(81, (i) => i)
-        .where((i) => before[i] == 0 && !logical!.cells.contains(i))
-        .toList();
+    final alternatives = List.generate(
+      81,
+      (i) => i,
+    ).where((i) => before[i] == 0 && !logical!.cells.contains(i)).toList();
     expect(alternatives, isNotEmpty);
     final target = alternatives.firstWhere(
       (i) => SudokuEngine.findHintForCell(before, i) == null,

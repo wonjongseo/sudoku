@@ -30,6 +30,9 @@
 "native_day" = "날짜";
 "native_answer" = "정답";
 "native_camera" = "스도쿠 퍼즐 QR 코드를 스캔합니다. 카메라 이미지는 저장하지 않습니다.";
+"native_message_compose" = "메시지에 퍼즐 넣기";
+"native_message_empty" = "먼저 앱에서 일반 퍼즐을 시작하세요.";
+"native_message_ready" = "현재 퍼즐을 공유합니다. 전송은 직접 선택하세요.";
 "Today's Sudoku" = "오늘의 퍼즐";
 "Resume Sudoku" = "이어하기";
 "Daily puzzle" = "오늘의 스도쿠";

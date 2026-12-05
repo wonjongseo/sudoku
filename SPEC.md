@@ -729,7 +729,7 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 ### 25.4 남은 개발 및 검증 범위
 
 - 이번 변경: 신규 Flutter 카탈로그 34키 × 9언어(총 126키, surface 92키); 기존 네이티브 문자열 재사용. 신규 서버, 가입, 광고 SDK/단위 ID 변경 없음.
-- 아직 미구현/부분 구현: 사진의 81칸 격자 자동 검출·정렬, 캘린더 이미지 공유 및 출시 스토어 링크, 전체 보드 스타일·개별 이벤트 효과음, 고급 기간별 세부 차트, iPad 전용 배치/폴더블·Mac·Chromebook 최적화, Watch embed·Complication, Wear Tile, Live Activity, App Clip, iMessage, Game Center/Play Games, 광고 제거 비소모성 상품/권한 및 복원. 이전 기능은 기존 수준 유지.
+- 당시 미구현/부분 구현이었던 항목은 이후 절에서 갱신한다. 2026-12-05 현재 잔여 사항은 사진 격자 보정·검증, 출시 스토어 링크, 고급 분석 및 일부 기기 최적화, 실기기 Watch/Wear·확장 배포 확인, Game Center/Play Games 연결을 포함하며 최신 상태는 §31에서 갱신한다.
 - 실기기와 별도로 미검증: 이 브랜치 전체 Dart/Flutter 분석·단위 테스트·Android/iOS/Wear 빌드·성능 회귀. 실행 환경에 SDK가 없어 실행하지 못함. 테스트 코드가 존재한다는 사실만으로 통과나 출시 성공으로 표시하지 않는다. 신규 백업 복원·논리 풀이·변형 퍼즐 테스트를 먼저 실행한 후 기존 전체 테스트 및 실제 배포 검증.
 
 
@@ -762,7 +762,7 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 | Live Activity | 코드 반영. iOS 16.2+ 설정 동의 후 일반 슬롯 진행률·Dynamic Island, 로컬 ActivityKit, 종료 시 활동 종료. 별도 APNs 없음. |
 | Watch 앱 내장/Complication | 코드 및 Xcode 타깃 반영. Watch 앱 및 확장 내장, watchOS 9+ WidgetKit 오늘 완료 표시와 진입, 기존 App Group 재사용. Watch 아이콘·프로비저닝·실기기 확인 필요. |
 | Wear OS Tile | 코드 및 Gradle 의존성·서비스 반영. 오늘 완료 상태 표시/워치 앱 열기/성공 시 업데이트. 빌드 및 페어링 검증 필요. |
-| App Clip, iMessage, Game Center/Play Games | 미구현. 별도 타깃·링크/서명·계정 선택 및 스토어 설정이 필요하므로 완료 처리하지 않음. |
+| App Clip, iMessage, Game Center/Play Games | 이 절은 변경 전 스냅샷이다. 2026-12-05 코드/검증 상태는 §31의 최신 기록을 적용한다. 플랫폼 게임 서비스 코드는 여전히 미연결 상태다. |
 
 ### 26.1 운영 정책
 
@@ -788,7 +788,7 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 | iCloud | 부분 구현. 사용자 명시적 요청으로 기기별 백업 병합 후 자기 백업을 iCloud Drive에 저장. 로컬 충돌 유지, 기존 백업 범위만 대상, 연속 자동 동기화 아님. 선택용 `Runner.iCloud.entitlements` 제공. Apple Developer에서 `iCloud.com.wonjongseo.sudoku` 컨테이너 등록 후 해당 entitlement를 선택해야 활성화됨. 기본 서명은 변경하지 않음. |
 | 대화면 및 접근성 | 부분 구현. 화면 폭/보드 크기 확대, 폴더블 display feature 안전 영역, 전문 모드 키보드 및 Semantics. iPad/Chromebook/폴더블 실기기 레이아웃 및 VoiceOver/TalkBack 검증, 전용 macOS 타깃 미완료. |
 | Apple Watch | 기존 내장 타깃/Complication 유지. 기존 iOS 1024 아이콘과 같은 이미지의 watchOS 자산 및 빌드 참조 추가. watchOS 빌드/서명 검증 필요. |
-| App Clip / iMessage / Game Center / Play Games | 미구현. 승인된 요구사항이며 제외하지 않음. 네이티브 타깃 및 실행 기능, 스토어 외부 설정 모두 필요. |
+| App Clip / iMessage / Game Center / Play Games | App Clip/메시지 타깃 구현 및 개별 컴파일. Runner 내장 통합은 본 문서의 2026-12-05 최신 검증 항목 참조. Game Center/Play Games 연결 기능 및 앱별 서비스 설정은 미구현이며 후속 조건은 최신 기록을 따른다. |
 | 전체 회귀/성능 | 미완료. 새 전문 퍼즐·학습 로직 단위 테스트 작성. 실제 Dart/Flutter SDK와 모바일 SDK 부재로 이번 변경의 분석·컴파일·테스트 실행 불가. 기존 기록 보존, 난이도 표본, 생성 시간·메모리·렌더링, OCR·결제·대전 및 Watch/Wear 빌드 검증 후 출시. |
 
 - 신규 Flutter 번역 46키 × 9개 언어, 카탈로그 총 207키(Flutter surface 173키). 기존 광고 ID, 일반 게임 규칙과 자체 서버 비용 0엔 원칙 유지. iCloud 저장 공간 및 플랫폼 계정 비용은 사용자의 기존 서비스 조건에 따름.
@@ -809,7 +809,7 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 - Wi-Fi 대전은 상대의 셀별 이동을 검증하여 실제 정답 수를 계산하고 완료 주장/시간을 검증한다. 양쪽 완료 시 최근 100개 기록 저장 및 대전방 화면 표시. 조작된 클라이언트의 자동 풀이 자체는 막지 못한다. 이전 프로토콜과 호환하지 않으므로 양쪽 최신 버전 필요.
 - iCloud 자동 병합 선택 설정(기본 OFF): 게임 화면 밖에서 foreground 복귀 시 최대 5분에 한 번 수동 백업 병합과 동일 정책으로 실행. 설정 활성 시 1회 시도. Apple capability 필요, 실행 중 자동 병합하지 않음. 백그라운드 실시간 동기화는 미구현.
 - CI 47140475141는 Dart parser를 통과했지만 36개 파일 포맷 불일치로 analyze/test/build 미진입. 새 진단 워크플로에서도 검증한다. 아직 빌드 성공을 주장하지 않는다.
-- 미구현: Bluetooth 직접 대전, Mac 타깃, App Clip, iMessage, Game Center/Play Games, 스토어 확정 링크, 전문 변형 난이도/기록/백업 통합. 기존 §27의 미검증 사항 유지.
+- 이 절 당시 미구현 항목은 2026-12-05 최신 변경 기록에서 갱신한다. Bluetooth 대전, 전문 변형 난이도/기록 통합과 각 플랫폼의 실제 배포/스토어 확인은 여전히 미완료다.
 
 
 ## 30. 한국어 하드코딩 검사 및 재발 방지 (2026-12-05)
@@ -818,3 +818,14 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 - 언어 선택 목록은 9개 언어의 자칭 명칭을 카탈로그 `surface_locale_name`에서 읽는다. 한국어, 日本語 등은 사용자가 언어를 찾을 수 있도록 현재 앱 언어와 관계없이 그대로 표시한다. Flutter surface 180키, 전체 카탈로그 214키.
 - `tool/check_no_korean_hardcoding.py`는 git 추적 런타임 소스 및 기본 리소스의 모든 줄을 검사한다. 한글 음절·자모와 일반 Unicode/XML 숫자 이스케이프를 검사하며 번역 테이블, locale별 문자열 리소스, 독립 주석과 테스트 fixture는 제외한다. 독립 CI를 추가하고 기존 네이티브 번역 검사에 연결한다.
 - 정적 직접 확인은 접근 가능한 Flutter와 iOS/Android/Wear/Watch 및 web 소스 63개 파일 기준. 저장소 전체 추적 파일 검사는 GitHub Actions 47480160847 (d01be912)에서 성공: 런타임 파일 94개, 13,993줄, 번역 리소스 외 한국어 탐지 0건, 검사기 self-test 및 214키 × 9개 언어/생성 파일 58개 일치 확인. 실제 Flutter analyze/test·빌드와 UI 언어 전환 검증은 남아 있다. 기존 Bundle ID, 광고·결제 ID, 데이터 형식 및 기능 정책은 변경하지 않는다.
+
+
+## 2026-12-05 — 계정 없는 체험·메시지 공유 및 통합 검증
+
+- 오프라인 App Clip 체험 타깃 `com.wonjongseo.sudoku.SudokuClip` 추가: 매일 한 칸 4×4, 저장된 하루 완료, 로그인·광고·결제·서버 불필요. Apple 기본 App Clip 링크/스토어 연결 및 개발자 계정 capability/프로비저닝 설정은 App Store Connect에서 완료해야 한다.
+- iMessage 공유 확장 추가: SQLite 스냅샷에 공개 가능한 SDK1 퍼즐 코드를 싣고, 사용자가 메시지 입력창에 삽입한 뒤 직접 전송한다. 수신자는 코드 문자열을 앱에서 가져와 재사용 가능. 사용자 퍼즐 판독·리플레이형 메시지 미구현.
+- 전문 변형 및 4×4/6×6/대각선 연습 저장을 SQLite 원본에 이전. 백업 v2에는 허용된 연습 슬롯과 퍼즐 데이터를 포함하며 v1 읽기 호환, 검증 후 원자 병합, 구매 권한 제외. 손상된 로컬 연습 저장은 그대로 보존하고 내보내기에서는 제외한다.
+- Wear OS Tile의 Guava 의존성 보완. 전문가 퍼즐 4종 유일해/제약 검증기와 CI 단계 추가. 난이도 4×100, 전문가 4×100, 엔진 4×100 표본을 실행한다.
+- 검증: Flutter analyze 통과, Flutter 자동 테스트 92개 통과. Android APK와 Play 업로드 포맷 AAB 디버그 빌드 통과, 9개 언어 및 하드코딩 검사 통과, Mac debug 앱 빌드 통과. App Clip/iMessage generic iOS device SDK 개별 빌드 통과. Runner 통합 로컬 빌드는 Watch asset compile에 필요한 watchOS Simulator runtime이 설치되지 않아 실패; Xcode 산출물 중복/cycle 오류는 수정했으며, 통합 앱 서명/아카이브는 CI 및 개발자 Mac에서 재검증 필요. IAP/광고/리마인더 macOS 제공 없음. Apple 확장 서명·스토어 설정과 OS 실기기 확인 별도.
+- Game Center·Play Games 기능은 승인 범위에 포함됐다. 현재 코드에는 서비스 SDK 연결이 없다. 보유 중인 개발자 계정으로 연결할 수 있으며, 계정 보유 여부나 별도 자체 서버/호스팅 비용은 차단 요인이 아니다. 기존 등록 앱의 Game Center/Play Games 서비스 활성화, 업적/리더보드 정의, Google Play Games 게임 서비스 및 OAuth 연결은 각 콘솔에서 확인해야 한다. 계정 화면을 조회할 수 없는 이 작업 환경에서는 앱별 서비스 ID, 기존 콘솔 설정 및 순위 기준을 확인하지 못했으므로 임의의 ID·점수 정책을 만들지 않고 연결 전제조건으로 남긴다.
+- App Clip 및 iMessage 타깃은 Runner 프로젝트에 내장되며 generic iOS device SDK 개별 컴파일을 검증했다. App Store Connect에서 App Clip 기본 경험/호출 도메인 및 확장 배포 설정을 하고 실제 서명·아카이브·스토어 검수를 진행해야 한다. 도메인 연결은 기존에 보유/등록한 웹 도메인이 있는지 확인해 사용하며, 새 호스팅 서비스나 유료 서버를 전제하지 않는다.

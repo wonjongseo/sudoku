@@ -31,7 +31,6 @@ class _ResultStore extends LocalStore {
   @override
   Future<bool> microSolved(String day) async => false;
 
-
   @override
   Future<void> saveGame(GameState state) async {
     saved = state;
@@ -172,9 +171,11 @@ void main() {
       matching: find.byType(FilledButton),
     );
     final wrongDigits = List.generate(9, (i) => i + 1)
-        .where((n) =>
-            n != answer &&
-            tester.widget<FilledButton>(buttons.at(n - 1)).onPressed != null)
+        .where(
+          (n) =>
+              n != answer &&
+              tester.widget<FilledButton>(buttons.at(n - 1)).onPressed != null,
+        )
         .take(3)
         .toList();
     expect(wrongDigits, hasLength(3));

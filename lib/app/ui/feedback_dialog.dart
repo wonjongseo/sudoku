@@ -8,7 +8,8 @@ const _channel = MethodChannel('daily_sudoku/surface');
 Uri feedbackMailUri(String subject, String body) => Uri(
   scheme: 'mailto',
   path: feedbackAddress,
-  query: 'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
+  query:
+      'subject=${Uri.encodeComponent(subject)}&body=${Uri.encodeComponent(body)}',
 );
 
 Future<bool> openFeedbackEmail(String subject, String body) async {
@@ -25,7 +26,10 @@ Future<bool> openFeedbackEmail(String subject, String body) async {
   }
 }
 
-Future<void> showFeedbackDialog(BuildContext context, {required bool bug}) async {
+Future<void> showFeedbackDialog(
+  BuildContext context, {
+  required bool bug,
+}) async {
   final title = (bug ? 'surface_feedback_bug' : 'surface_feedback_contact').tr;
   final subject = 'Daily Sudoku - $title';
   final body = [
@@ -78,11 +82,15 @@ Future<void> showFeedbackDialog(BuildContext context, {required bool bug}) async
                         }
                       } on PlatformException {
                         if (context.mounted) {
-                          update(() => message = 'surface_feedback_copy_failed'.tr);
+                          update(
+                            () => message = 'surface_feedback_copy_failed'.tr,
+                          );
                         }
                       } on MissingPluginException {
                         if (context.mounted) {
-                          update(() => message = 'surface_feedback_copy_failed'.tr);
+                          update(
+                            () => message = 'surface_feedback_copy_failed'.tr,
+                          );
                         }
                       }
                     },
@@ -92,12 +100,17 @@ Future<void> showFeedbackDialog(BuildContext context, {required bool bug}) async
               onPressed: busy
                   ? null
                   : () async {
-                      update(() { busy = true; message = null; });
+                      update(() {
+                        busy = true;
+                        message = null;
+                      });
                       final opened = await openFeedbackEmail(subject, body);
                       if (!context.mounted) return;
                       update(() {
                         busy = false;
-                        if (!opened) message = 'surface_feedback_unavailable'.tr;
+                        if (!opened) {
+                          message = 'surface_feedback_unavailable'.tr;
+                        }
                       });
                     },
               child: Text('surface_feedback_open'.tr),

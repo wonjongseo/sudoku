@@ -1,10 +1,10 @@
 // ignore_for_file: avoid_print
 
 import 'dart:convert';
-import '../lib/app/sudoku/engine/sudoku_engine.dart';
-import '../lib/app/core/enums/difficulty.dart';
-import '../lib/app/data/models/game_state.dart';
-import '../lib/app/features/puzzle_features.dart';
+import 'package:daily_sudoku/app/sudoku/engine/sudoku_engine.dart';
+import 'package:daily_sudoku/app/core/enums/difficulty.dart';
+import 'package:daily_sudoku/app/data/models/game_state.dart';
+import 'package:daily_sudoku/app/features/puzzle_features.dart';
 
 void check(bool value, String message) {
   if (!value) throw StateError(message);

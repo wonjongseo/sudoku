@@ -31,4 +31,7 @@
     <string name="native_day">日期</string>
     <string name="native_answer">答案</string>
     <string name="native_camera">掃描數獨謎題 QR Code，不會儲存相機影像。</string>
+    <string name="native_message_compose">將謎題加入訊息</string>
+    <string name="native_message_empty">請先在 App 中開始一般謎題。</string>
+    <string name="native_message_ready">分享目前謎題。由您選擇傳送。</string>
 </resources>

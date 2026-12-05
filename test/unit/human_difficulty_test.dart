@@ -74,7 +74,10 @@ void main() {
     expect(report.firstAdvancedStallRemaining, 15);
     expect(report.advancedRounds, 1);
     expect(report.difficulty, isNull);
-    expect(SudokuDifficultyGenerator.matches(puzzle, Difficulty.expert), isFalse);
+    expect(
+      SudokuDifficultyGenerator.matches(puzzle, Difficulty.expert),
+      isFalse,
+    );
     expect(SudokuDifficultyGenerator.matches(puzzle, Difficulty.hard), isFalse);
   });
 

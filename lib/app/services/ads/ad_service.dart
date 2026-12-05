@@ -79,8 +79,9 @@ class AdService extends ChangeNotifier {
     if (!configured || ready || _starting != null) return;
     if (_lastConsentAttempt != null &&
         DateTime.now().difference(_lastConsentAttempt!) <
-            const Duration(seconds: 30))
+            const Duration(seconds: 30)) {
       return;
+    }
     try {
       if (_consentResolved) {
         _lastConsentAttempt = DateTime.now();

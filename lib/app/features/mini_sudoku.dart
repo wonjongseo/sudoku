@@ -2,7 +2,13 @@ import 'dart:math';
 
 /// Small rectangular-box or 9×9 diagonal Sudoku. Each generated puzzle has exactly one solution.
 class MiniSudoku {
-  MiniSudoku._(this.size, this.boxRows, this.boxCols, this.puzzle, this.solution);
+  MiniSudoku._(
+    this.size,
+    this.boxRows,
+    this.boxCols,
+    this.puzzle,
+    this.solution,
+  );
   final int size, boxRows, boxCols;
   final List<int> puzzle, solution;
 
@@ -29,24 +35,123 @@ class MiniSudoku {
         break;
       }
     }
-    return MiniSudoku._(size, rows, cols, List.unmodifiable(puzzle),
-        List.unmodifiable(solution));
+    return MiniSudoku._(
+      size,
+      rows,
+      cols,
+      List.unmodifiable(puzzle),
+      List.unmodifiable(solution),
+    );
   }
 
   bool get diagonal => size == 9;
-  static const _diagonalSeed = <int>[1, 2, 3, 4, 5, 6, 7, 8, 9, 4, 5, 6, 7, 8, 9, 1, 2, 3, 7, 8, 9, 1, 2, 3, 4, 5, 6, 9, 3, 5, 2, 4, 1, 8, 6, 7, 6, 1, 7, 5, 3, 8, 2, 9, 4, 8, 4, 2, 6, 9, 7, 5, 3, 1, 2, 9, 8, 3, 1, 4, 6, 7, 5, 3, 7, 1, 8, 6, 5, 9, 4, 2, 5, 6, 4, 9, 7, 2, 3, 1, 8];
+  static const _diagonalSeed = <int>[
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    1,
+    2,
+    3,
+    7,
+    8,
+    9,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    9,
+    3,
+    5,
+    2,
+    4,
+    1,
+    8,
+    6,
+    7,
+    6,
+    1,
+    7,
+    5,
+    3,
+    8,
+    2,
+    9,
+    4,
+    8,
+    4,
+    2,
+    6,
+    9,
+    7,
+    5,
+    3,
+    1,
+    2,
+    9,
+    8,
+    3,
+    1,
+    4,
+    6,
+    7,
+    5,
+    3,
+    7,
+    1,
+    8,
+    6,
+    5,
+    9,
+    4,
+    2,
+    5,
+    6,
+    4,
+    9,
+    7,
+    2,
+    3,
+    1,
+    8,
+  ];
 
   static int countSolutions(List<int> source, int size) {
-    if ((size != 4 && size != 6 && size != 9) || source.length != size * size ||
-        source.any((n) => n < 0 || n > size)) return 0;
+    if ((size != 4 && size != 6 && size != 9) ||
+        source.length != size * size ||
+        source.any((n) => n < 0 || n > size)) {
+      return 0;
+    }
     final board = [...source];
     final rows = size == 9 ? 3 : 2, cols = size ~/ rows;
-    bool peer(int a, int b) => a ~/ size == b ~/ size || a % size == b % size ||
-        (a ~/ size ~/ rows == b ~/ size ~/ rows && a % size ~/ cols == b % size ~/ cols) ||
-        (size == 9 && ((a ~/ size == a % size && b ~/ size == b % size) ||
-          (a ~/ size + a % size == 8 && b ~/ size + b % size == 8))); 
-    final peers = List.generate(board.length, (i) =>
-        [for (var j = 0; j < board.length; j++) if (i != j && peer(i, j)) j]);
+    bool peer(int a, int b) =>
+        a ~/ size == b ~/ size ||
+        a % size == b % size ||
+        (a ~/ size ~/ rows == b ~/ size ~/ rows &&
+            a % size ~/ cols == b % size ~/ cols) ||
+        (size == 9 &&
+            ((a ~/ size == a % size && b ~/ size == b % size) ||
+                (a ~/ size + a % size == 8 && b ~/ size + b % size == 8)));
+    final peers = List.generate(
+      board.length,
+      (i) => [
+        for (var j = 0; j < board.length; j++)
+          if (i != j && peer(i, j)) j,
+      ],
+    );
     for (var i = 0; i < board.length; i++) {
       if (board[i] == 0) continue;
       for (var j = 0; j < i; j++) {
@@ -78,6 +183,7 @@ class MiniSudoku {
       }
       return count;
     }
+
     return solve();
   }
 }

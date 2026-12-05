@@ -32,9 +32,12 @@ jobs:
           cache: true
       - run: flutter pub get
       - run: dart format --output=none --set-exit-if-changed lib test tool
+      - run: python3 tool/check_native_localizations.py
       - run: flutter analyze
       - run: flutter test
       - run: dart tool/verify_engine.dart 100
+      - run: dart tool/verify_human_difficulty.dart 100
+      - run: dart tool/verify_specialist.dart 100
       - run: flutter build apk --debug
       - uses: actions/upload-artifact@v4
         with:
@@ -53,5 +56,8 @@ jobs:
           channel: stable
           cache: true
       - run: flutter pub get
-      - run: flutter build ios --simulator
-      - run: flutter build ios --no-codesign
+      - run: xcodebuild -downloadPlatform watchOS
+      - name: Compile iOS app, App Clip, and Messages extension separately
+        run: bash tool/verify_ios_products.sh
+      - name: Build iOS simulator with Watch and established extensions
+        run: flutter build ios --simulator --no-codesign

@@ -132,7 +132,10 @@ class SudokuEngine {
   }
 
   /// Extended hints do not change the legacy rating/generation trace.
-  static SudokuHint? findExtendedHint(List<int> board, {List<List<int>>? excluded}) {
+  static SudokuHint? findExtendedHint(
+    List<int> board, {
+    List<List<int>>? excluded,
+  }) {
     if (!isValidPartial(board)) return null;
     final options = candidateGrid(board, excluded);
     return _findStep(board, options, advanced: true) ?? findSwordfish(options);
@@ -146,9 +149,13 @@ class SudokuEngine {
     for (final transpose in [false, true]) {
       int cell(int row, int col) => transpose ? col * 9 + row : row * 9 + col;
       for (var digit = 1; digit <= 9; digit++) {
-        final lines = List.generate(9, (r) => <int>{
-          for (var c = 0; c < 9; c++) if (options[cell(r, c)].contains(digit)) c,
-        });
+        final lines = List.generate(
+          9,
+          (r) => <int>{
+            for (var c = 0; c < 9; c++)
+              if (options[cell(r, c)].contains(digit)) c,
+          },
+        );
         for (var a = 0; a < 7; a++) {
           if (lines[a].length < 2 || lines[a].length > 3) continue;
           for (var b = a + 1; b < 8; b++) {
@@ -162,12 +169,20 @@ class SudokuEngine {
                 for (var row = 0; row < 9; row++)
                   if (!base.contains(row))
                     for (final col in cover)
-                      if (options[cell(row, col)].contains(digit)) cell(row, col): {digit},
+                      if (options[cell(row, col)].contains(digit))
+                        cell(row, col): {digit},
               };
               if (changes.isNotEmpty) {
-                return SudokuHint(technique: HintTechnique.swordfish,
-                  cells: [for (final row in base) for (final col in lines[row]) cell(row, col)],
-                  value: digit, explanationKey: 'surface_swordfish', eliminations: changes);
+                return SudokuHint(
+                  technique: HintTechnique.swordfish,
+                  cells: [
+                    for (final row in base)
+                      for (final col in lines[row]) cell(row, col),
+                  ],
+                  value: digit,
+                  explanationKey: 'surface_swordfish',
+                  eliminations: changes,
+                );
               }
             }
           }
@@ -333,8 +348,9 @@ class SudokuEngine {
               .where((i) => options[i].contains(a) || options[i].contains(b))
               .toList();
           if (spots.length != 2 ||
-              !spots.every((i) => options[i].containsAll({a, b})))
+              !spots.every((i) => options[i].containsAll({a, b}))) {
             continue;
+          }
           final hint = removal(
             HintTechnique.hiddenPair,
             spots,
@@ -429,8 +445,9 @@ class SudokuEngine {
       if (board.where((v) => v != 0).length == clues &&
           (min == null || score >= min) &&
           (max == null || score <= max) &&
-          countSolutions(board) == 1)
+          countSolutions(board) == 1) {
         return board;
+      }
     }
     return null;
   }

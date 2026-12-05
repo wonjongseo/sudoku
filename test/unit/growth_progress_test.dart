@@ -13,11 +13,19 @@ void main() {
     expect(progress.monthTotal, 30);
     expect(progress.week, 0);
     expect(progress.longestStreak, 7);
-    expect(progress.achievements, containsAll(['first', 'clean', 'noHint', 'three', 'seven']));
+    expect(
+      progress.achievements,
+      containsAll(['first', 'clean', 'noHint', 'three', 'seven']),
+    );
   });
 
   test('record origin separates quick games and imported puzzles', () {
-    final record = {'origin': 'quick', 'won': true, 'difficulty': 'easy', 'mistakes': 0};
+    final record = {
+      'origin': 'quick',
+      'won': true,
+      'difficulty': 'easy',
+      'mistakes': 0,
+    };
     expect(matchesRecordFilter(record, 'classic'), isFalse);
     expect(matchesRecordFilter(record, 'quick'), isTrue);
     expect(matchesRecordFilter(record, 'daily'), isFalse);

@@ -11,12 +11,14 @@ class AppTranslations extends Translations {
 
   static bool supports(String language) =>
       language == 'system' || _all.containsKey(language);
+
   /// GetX expects exact region keys; normalize system variants explicitly.
   static Locale resolveLocale(Iterable<Locale> preferences) {
     for (final locale in preferences) {
       final language = locale.languageCode;
       if (language == 'zh') {
-        final traditional = locale.scriptCode == 'Hant' ||
+        final traditional =
+            locale.scriptCode == 'Hant' ||
             (locale.scriptCode != 'Hans' &&
                 const ['TW', 'HK', 'MO'].contains(locale.countryCode));
         return Locale('zh', traditional ? 'TW' : 'CN');
@@ -31,11 +33,14 @@ class AppTranslations extends Translations {
     'en': {
       'selectedCellHint': "Selected cell hint",
       'logicalHint': "Whole-board logic hint",
-      'logicalHintOtherCell': "A whole-board logic hint may point to a different cell.",
+      'logicalHintOtherCell':
+          "A whole-board logic hint may point to a different cell.",
       'selectEmptyCell': "Select an empty cell to use a hint.",
       'selectedCellReveal': "Here is the correct digit for the selected cell.",
-      'hintXWing': 'X-Wing: two rows or columns restrict a digit to the same two crossing lines. Remove the digit from other cells on those lines.',
-      'hintXYWing': 'XY-Wing: the pivot and two wings force one candidate in a wing. Remove it from cells that see both wings.',
+      'hintXWing':
+          'X-Wing: two rows or columns restrict a digit to the same two crossing lines. Remove the digit from other cells on those lines.',
+      'hintXYWing':
+          'XY-Wing: the pivot and two wings force one candidate in a wing. Remove it from cells that see both wings.',
       'shareFailed': "Could not share the result. Try again.",
       'retry': "Retry",
       'hintConfirm':
@@ -173,8 +178,10 @@ class AppTranslations extends Translations {
       'logicalHintOtherCell': "전체 논리 힌트는 다른 셀을 안내할 수 있어요.",
       'selectEmptyCell': "힌트를 사용할 빈칸을 선택하세요.",
       'selectedCellReveal': "선택한 셀의 정답을 알려드려요.",
-      'hintXWing': 'X-Wing: 두 행 또는 열에서 같은 숫자 후보가 동일한 두 위치에만 존재합니다. 교차하는 나머지 칸에서 그 후보를 제거하세요.',
-      'hintXYWing': 'XY-Wing: 중심 칸과 두 날개 칸으로 인해 한 날개에는 공통 후보가 확정됩니다. 두 날개를 모두 보는 칸에서 해당 후보를 제거하세요.',
+      'hintXWing':
+          'X-Wing: 두 행 또는 열에서 같은 숫자 후보가 동일한 두 위치에만 존재합니다. 교차하는 나머지 칸에서 그 후보를 제거하세요.',
+      'hintXYWing':
+          'XY-Wing: 중심 칸과 두 날개 칸으로 인해 한 날개에는 공통 후보가 확정됩니다. 두 날개를 모두 보는 칸에서 해당 후보를 제거하세요.',
       'shareFailed': "결과를 공유할 수 없어요. 다시 시도해 주세요.",
       'retry': "다시 시도",
       'hintConfirm': "힌트 1개를 확인할까요? 적용하지 않아도 표시되는 순간 1회 차감됩니다.",
@@ -432,11 +439,15 @@ class AppTranslations extends Translations {
     'es': {
       'selectedCellHint': "Pista de la casilla seleccionada",
       'logicalHint': "Pista lógica del tablero",
-      'logicalHintOtherCell': "La pista lógica del tablero puede señalar otra casilla.",
+      'logicalHintOtherCell':
+          "La pista lógica del tablero puede señalar otra casilla.",
       'selectEmptyCell': "Selecciona una casilla vacía para usar una pista.",
-      'selectedCellReveal': "Este es el número correcto de la casilla seleccionada.",
-      'hintXWing': 'X-Wing: dos filas o columnas limitan un candidato a las mismas dos líneas cruzadas. Elimina ese candidato en las demás casillas de esas líneas.',
-      'hintXYWing': 'XY-Wing: el pivote y las dos alas obligan a que el candidato común esté en una de las alas. Elimínalo de las casillas que ven ambas.',
+      'selectedCellReveal':
+          "Este es el número correcto de la casilla seleccionada.",
+      'hintXWing':
+          'X-Wing: dos filas o columnas limitan un candidato a las mismas dos líneas cruzadas. Elimina ese candidato en las demás casillas de esas líneas.',
+      'hintXYWing':
+          'XY-Wing: el pivote y las dos alas obligan a que el candidato común esté en una de las alas. Elimínalo de las casillas que ven ambas.',
       'shareFailed': "No se pudo compartir el resultado. Inténtalo de nuevo.",
       'retry': "Reintentar",
       'hintConfirm':
@@ -571,11 +582,14 @@ class AppTranslations extends Translations {
     'fr': {
       'selectedCellHint': "Indice de la case sélectionnée",
       'logicalHint': "Indice logique de la grille",
-      'logicalHintOtherCell': "Un indice logique de la grille peut désigner une autre case.",
+      'logicalHintOtherCell':
+          "Un indice logique de la grille peut désigner une autre case.",
       'selectEmptyCell': "Sélectionnez une case vide pour utiliser un indice.",
       'selectedCellReveal': "Voici le chiffre correct de la case sélectionnée.",
-      'hintXWing': 'X-Wing : deux lignes ou colonnes limitent un candidat aux mêmes deux lignes croisées. Retirez ce candidat des autres cases de ces lignes.',
-      'hintXYWing': 'XY-Wing : le pivot et les deux ailes imposent le candidat commun dans une aile. Retirez-le des cases qui voient les deux ailes.',
+      'hintXWing':
+          'X-Wing : deux lignes ou colonnes limitent un candidat aux mêmes deux lignes croisées. Retirez ce candidat des autres cases de ces lignes.',
+      'hintXYWing':
+          'XY-Wing : le pivot et les deux ailes imposent le candidat commun dans une aile. Retirez-le des cases qui voient les deux ailes.',
       'shareFailed': "Impossible de partager le résultat. Réessayez.",
       'retry': "Réessayer",
       'hintConfirm':
@@ -621,7 +635,8 @@ class AppTranslations extends Translations {
       'dailyFailed': "Échec",
       'dailyCompleted': "Réussi",
       'dailyFuture': "À venir",
-      'dailyCalendarHelp': "UTC · Touchez une date pour jouer ou consulter le résultat",
+      'dailyCalendarHelp':
+          "UTC · Touchez une date pour jouer ou consulter le résultat",
       'play': 'Jouer',
       'records': 'Statistiques',
       'settings': 'Réglages',
@@ -712,11 +727,15 @@ class AppTranslations extends Translations {
     'de': {
       'selectedCellHint': "Hinweis für die gewählte Zelle",
       'logicalHint': "Logikhinweis für das Spielfeld",
-      'logicalHintOtherCell': "Ein Logikhinweis kann auf eine andere Zelle verweisen.",
+      'logicalHintOtherCell':
+          "Ein Logikhinweis kann auf eine andere Zelle verweisen.",
       'selectEmptyCell': "Wähle eine leere Zelle für einen Hinweis.",
-      'selectedCellReveal': "Hier ist die richtige Zahl für die gewählte Zelle.",
-      'hintXWing': 'X-Wing: Zwei Zeilen oder Spalten begrenzen einen Kandidaten auf dieselben zwei Querlinien. Entferne ihn aus deren übrigen Feldern.',
-      'hintXYWing': 'XY-Wing: Drehpunkt und beide Flügel erzwingen den gemeinsamen Kandidaten in einem Flügel. Entferne ihn aus Feldern, die beide Flügel sehen.',
+      'selectedCellReveal':
+          "Hier ist die richtige Zahl für die gewählte Zelle.",
+      'hintXWing':
+          'X-Wing: Zwei Zeilen oder Spalten begrenzen einen Kandidaten auf dieselben zwei Querlinien. Entferne ihn aus deren übrigen Feldern.',
+      'hintXYWing':
+          'XY-Wing: Drehpunkt und beide Flügel erzwingen den gemeinsamen Kandidaten in einem Flügel. Entferne ihn aus Feldern, die beide Flügel sehen.',
       'shareFailed':
           "Ergebnis konnte nicht geteilt werden. Versuche es erneut.",
       'retry': "Erneut versuchen",
@@ -763,7 +782,8 @@ class AppTranslations extends Translations {
       'dailyFailed': "Gescheitert",
       'dailyCompleted': "Geschafft",
       'dailyFuture': "Bevorstehend",
-      'dailyCalendarHelp': "UTC · Datum antippen, um zu spielen oder das Ergebnis anzusehen",
+      'dailyCalendarHelp':
+          "UTC · Datum antippen, um zu spielen oder das Ergebnis anzusehen",
       'play': 'Spielen',
       'records': 'Statistik',
       'settings': 'Einstellungen',
@@ -852,11 +872,14 @@ class AppTranslations extends Translations {
     'pt_BR': {
       'selectedCellHint': "Dica da célula selecionada",
       'logicalHint': "Dica lógica do tabuleiro",
-      'logicalHintOtherCell': "Uma dica lógica do tabuleiro pode indicar outra célula.",
+      'logicalHintOtherCell':
+          "Uma dica lógica do tabuleiro pode indicar outra célula.",
       'selectEmptyCell': "Selecione uma célula vazia para usar uma dica.",
       'selectedCellReveal': "Este é o número correto da célula selecionada.",
-      'hintXWing': 'X-Wing: duas linhas ou colunas restringem um candidato às mesmas duas linhas cruzadas. Remova-o das outras células nessas linhas.',
-      'hintXYWing': 'XY-Wing: o pivô e as duas asas obrigam que o candidato comum esteja em uma asa. Remova-o das células que veem ambas.',
+      'hintXWing':
+          'X-Wing: duas linhas ou colunas restringem um candidato às mesmas duas linhas cruzadas. Remova-o das outras células nessas linhas.',
+      'hintXYWing':
+          'XY-Wing: o pivô e as duas asas obrigam que o candidato comum esteja em uma asa. Remova-o das células que veem ambas.',
       'shareFailed':
           "Não foi possível compartilhar o resultado. Tente novamente.",
       'retry': "Tentar novamente",
@@ -903,7 +926,8 @@ class AppTranslations extends Translations {
       'dailyFailed': "Falhou",
       'dailyCompleted': "Concluído",
       'dailyFuture': "Futuro",
-      'dailyCalendarHelp': "UTC · Toque em uma data para jogar ou ver o resultado",
+      'dailyCalendarHelp':
+          "UTC · Toque em uma data para jogar ou ver o resultado",
       'play': 'Jogar',
       'records': 'Estatísticas',
       'settings': 'Configurações',

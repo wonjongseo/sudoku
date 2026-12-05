@@ -31,4 +31,7 @@
     <string name="native_day">Day</string>
     <string name="native_answer">Answer</string>
     <string name="native_camera">Scan Sudoku puzzle QR codes. Camera images are not stored.</string>
+    <string name="native_message_compose">Add puzzle to message</string>
+    <string name="native_message_empty">Start a normal puzzle in the app first.</string>
+    <string name="native_message_ready">Share your current puzzle. You choose when to send.</string>
 </resources>

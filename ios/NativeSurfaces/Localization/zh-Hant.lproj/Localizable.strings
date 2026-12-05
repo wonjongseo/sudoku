@@ -30,6 +30,9 @@
 "native_day" = "日期";
 "native_answer" = "答案";
 "native_camera" = "掃描數獨謎題 QR Code，不會儲存相機影像。";
+"native_message_compose" = "將謎題加入訊息";
+"native_message_empty" = "請先在 App 中開始一般謎題。";
+"native_message_ready" = "分享目前謎題。由您選擇傳送。";
 "Today's Sudoku" = "今日謎題";
 "Resume Sudoku" = "繼續謎題";
 "Daily puzzle" = "每日數獨";

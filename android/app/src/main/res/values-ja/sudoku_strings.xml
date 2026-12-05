@@ -31,4 +31,7 @@
     <string name="native_day">日付</string>
     <string name="native_answer">答え</string>
     <string name="native_camera">数独パズルのQRコードを読み取ります。カメラ画像は保存されません。</string>
+    <string name="native_message_compose">メッセージに問題を追加</string>
+    <string name="native_message_empty">先にアプリで通常の問題を開始してください。</string>
+    <string name="native_message_ready">現在の問題を共有します。送信はご自身で選択してください。</string>
 </resources>
