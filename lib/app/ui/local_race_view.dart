@@ -7,6 +7,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:get/get.dart';
+import 'package:shared_preferences/shared_preferences.dart';
+import '../features/race_peer_board.dart';
 import '../features/puzzle_features.dart';
 import '../core/enums/difficulty.dart';
 import '../sudoku/engine/sudoku_engine.dart';
@@ -112,6 +114,29 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   _Wire? wire;
   Timer? deadline, ticker;
   final clock = Stopwatch();
+  final matchClock=Stopwatch();
+  RacePeerBoard? peerBoard;
+  bool recorded=false;
+  List<Map<String,dynamic>> history=[];
+  Future<void> _history() async {
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=jsonDecode(prefs.getString('race.history.v1')??'[]');
+      if(raw is List&&mounted)setState(()=>history=raw.whereType<Map<String,dynamic>>().take(100).toList());
+    }catch(_){}
+  }
+  Future<void> _record() async {
+    if(recorded||ownFinish==null||peerFinish==null)return;
+    recorded=true;
+    final result={'date':DateTime.now().toUtc().toIso8601String(),'own':ownFinish,'peer':peerFinish};
+    try {
+      final prefs=await SharedPreferences.getInstance();
+      final raw=jsonDecode(prefs.getString('race.history.v1')??'[]');
+      final next=[result,if(raw is List)...raw.whereType<Map<String,dynamic>>()].take(100).toList();
+      if(!await prefs.setString('race.history.v1',jsonEncode(next)))throw StateError('Save failed');
+      if(mounted)setState(()=>history=next);
+    }catch(_){if(mounted)Get.snackbar('appTitle'.tr,'storageError'.tr);}
+  }
   List<int>? puzzle, solution;
   List<int> board = [];
   String? room, error;
@@ -124,7 +149,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   int get correct => puzzle == null ? 0 : List.generate(81, (i)=>i)
       .where((i)=>puzzle![i]==0 && board[i]==solution![i]).length;
   @override
-  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this); }
+  void initState() { super.initState(); WidgetsBinding.instance.addObserver(this);unawaited(_history()); }
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     if (state == AppLifecycleState.paused || state == AppLifecycleState.detached) {
@@ -138,7 +163,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
     generation++;
     _stopAdvertise();
     ended = true;
-    deadline?.cancel(); ticker?.cancel(); clock.stop();
+    deadline?.cancel(); ticker?.cancel(); clock.stop();matchClock.stop();
     final s=server;server=null;if(s!=null)unawaited(s.close());
     final w=wire;wire=null;w?.close();
     roomKey=null;room=null;
@@ -149,7 +174,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
   void _reset() {
     ended=false;started=false;host=false;preparing=false;room=null;roomKey=null;
     error=null;puzzle=null;solution=null;board=[];ownFinish=null;peerFinish=null;
-    peerCorrect=0;clock.reset();
+    peerCorrect=0;clock.reset();matchClock.reset();peerBoard=null;recorded=false;
   }
   void _timeout(Duration limit) {
     deadline?.cancel();
@@ -259,20 +284,19 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       else {_end('surface_race_error');}
       return;
     }
-    if(type=='progress'&&msg['correct'] is int){
-      final n=msg['correct'] as int;
-      if(n<0||n>total){_end('surface_race_error');return;}
-      setState(()=>peerCorrect=n);
-    }else if(type=='finish'&&msg['seconds'] is int&&peerFinish==null){
-      final n=msg['seconds'] as int;
-      if(n<0||n>3600){_end('surface_race_error');return;}
-      setState((){peerFinish=n;peerCorrect=total;});
+    if(type=='move'&&peerFinish==null){
+      if(peerBoard?.apply(msg['index'],msg['value'])!=true){_end('surface_race_error');return;}
+      setState(()=>peerCorrect=peerBoard!.correct);
+    }else if(type=='finish'&&peerFinish==null){
+      if(peerBoard?.validFinish(msg['seconds'],matchClock.elapsed.inSeconds)!=true){_end('surface_race_error');return;}
+      setState(()=>peerFinish=msg['seconds'] as int);
+      unawaited(_record());
     }else {_end('surface_race_error');}
   }
   void _start() {
     deadline?.cancel();_timeout(const Duration(hours:1));
     setState((){started=true;busy=false;board=[...puzzle!];selected=board.indexOf(0);});
-    clock.start();ticker=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&!ended)setState((){});});
+    peerBoard=RacePeerBoard(puzzle!,solution!);matchClock.start();clock.start();ticker=Timer.periodic(const Duration(seconds:1),(_){if(mounted&&!ended)setState((){});});
   }
   void _input(int n) {
     if(ended||ownFinish!=null||selected<0||puzzle![selected]!=0)return;
@@ -280,8 +304,8 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
       board[selected]=n;
       if(correct==total){ownFinish=clock.elapsed.inSeconds;clock.stop();}
     });
-    wire?.send({'type':'progress','correct':correct});
-    if(ownFinish!=null)wire?.send({'type':'finish','seconds':ownFinish});
+    wire?.send({'type':'move','index':selected,'value':n});
+    if(ownFinish!=null){wire?.send({'type':'finish','seconds':ownFinish});unawaited(_record());}
   }
   @override
   Widget build(BuildContext context) {
@@ -292,6 +316,8 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
         Text('surface_race_private'.tr),
         if(error!=null) Text(error!.tr,style:TextStyle(color:colors.error)),
         if(!started)...[
+          if(history.isNotEmpty) ExpansionTile(title:Text('surface_race_history'.tr),children:[
+            for(final r in history) ListTile(title:Text('${'surface_race_you'.tr}: ${r['own']}s · ${'surface_race_peer'.tr}: ${r['peer']}s'),subtitle:Text(r['date']?.toString()??''))]),
           FilledButton(onPressed:busy?null:_host,child:Text('surface_race_host'.tr)),
           if(room!=null)...[
             SelectableText(room!),
@@ -315,6 +341,7 @@ class _LocalRaceViewState extends State<LocalRaceView> with WidgetsBindingObserv
           Wrap(spacing:5,children:[for(var n=1;n<=9;n++)OutlinedButton(onPressed:ended||ownFinish!=null?null:()=>_input(n),child:Text('$n')),
             IconButton(onPressed:ended||ownFinish!=null?null:()=>_input(0),icon:const Icon(Icons.backspace_outlined),tooltip:'erase'.tr)]),
           if(ownFinish!=null)Text('surface_solved'.tr),
+          if(ownFinish!=null&&peerFinish!=null)Text(ownFinish==peerFinish?'surface_race_draw'.tr:ownFinish!<peerFinish!?'surface_race_win'.tr:'surface_race_loss'.tr),
         ],
         if(busy||started)TextButton(onPressed:()=>_end('surface_race_closed'),child:Text('close'.tr)),
         if(ended&&started)TextButton(onPressed:()=>setState(_reset),child:Text('newGame'.tr)),

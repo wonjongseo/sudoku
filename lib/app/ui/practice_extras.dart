@@ -1,4 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
 import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:get/get.dart';
 import '../features/mini_sudoku.dart';
 
@@ -44,17 +47,73 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
   late List<int> board;
   int selected = 0;
   bool get won => List.generate(board.length, (i) => board[i] == game.solution[i]).every((v) => v);
-  @override
-  void initState() { super.initState(); _reset(4); }
+  bool loading = true;
+  int seed = 0;
+  Future<void> writes = Future.value();
 
-  void _reset(int size) {
-    game = MiniSudoku.generate(size, DateTime.now().microsecondsSinceEpoch);
-    board = [...game.puzzle];
-    selected = board.indexOf(0);
+  @override
+  void initState() { super.initState(); unawaited(_open(4)); }
+
+  Future<void> _open(int size, {bool fresh = false}) async {
+    if (mounted) setState(() => loading = true);
+    try {
+      await writes;
+      final prefs = await SharedPreferences.getInstance();
+      Map<String,dynamic>? saved;
+      if (!fresh) {
+        try {
+          final raw = prefs.getString('mini.v1.$size');
+          if (raw != null) saved = jsonDecode(raw) as Map<String,dynamic>;
+        } catch (_) {}
+      }
+      final nextSeed = saved?['seed'] is int ? saved!['seed'] as int : DateTime.now().microsecondsSinceEpoch;
+      final next = MiniSudoku.generate(size, nextSeed);
+      final raw = saved?['board'];
+      final restored = raw is List && raw.length == next.puzzle.length &&
+        List.generate(raw.length,(i) => raw[i] is int && (raw[i] as int)>=0 &&
+          (raw[i] as int)<=size && (next.puzzle[i]==0 || raw[i]==next.puzzle[i])).every((v)=>v)
+          ? List<int>.from(raw) : [...next.puzzle];
+      if (!mounted) return;
+      setState(() {
+        seed=nextSeed; game=next; board=restored;
+        final previous=saved?['selected'];
+        selected=previous is int && previous>=0 && previous<board.length ? previous : board.indexOf(0);
+        loading=false;
+      });
+      _save();
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          seed=DateTime.now().microsecondsSinceEpoch;
+          game=MiniSudoku.generate(size,seed);
+          board=[...game.puzzle]; selected=board.indexOf(0); loading=false;
+        });
+        Get.snackbar('appTitle'.tr,'storageError'.tr);
+      }
+    }
   }
+
+  void _save(){
+    final key='mini.v1.${game.size}';
+    final data=jsonEncode({'seed':seed,'board':board,'selected':selected});
+    writes=writes.catchError((Object _){}).then((_) async {
+      final prefs=await SharedPreferences.getInstance();
+      if(!await prefs.setString(key,data))throw StateError('Save failed');
+    }).catchError((Object _){if(mounted)Get.snackbar('appTitle'.tr,'storageError'.tr);});
+  }
+
+  Future<void> _new() async {
+    final ok=await showDialog<bool>(context:context,builder:(ctx)=>AlertDialog(
+      title:Text('newGame'.tr),content:Text('surface_specialist_replace'.tr),
+      actions:[TextButton(onPressed:()=>Navigator.pop(ctx,false),child:Text('cancel'.tr)),
+        FilledButton(onPressed:()=>Navigator.pop(ctx,true),child:Text('newGame'.tr))]));
+    if(ok==true&&mounted)await _open(game.size,fresh:true);
+  }
+  void _entry(int n){setState(()=>board[selected]=n);_save();}
 
   @override
   Widget build(BuildContext context) {
+    if(loading)return Scaffold(appBar:AppBar(title:Text('surface_variant'.tr)),body:const Center(child:CircularProgressIndicator()));
     final colors = Theme.of(context).colorScheme;
     return Scaffold(
       appBar: AppBar(title: Text('surface_variant'.tr)),
@@ -62,7 +121,7 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
         Wrap(spacing: 8, children: [
           for (final n in [4, 6, 9])
             ChoiceChip(label: Text(n == 9 ? '9 × 9 X' : '$n × $n'), selected: game.size == n,
-              onSelected: (_) => setState(() => _reset(n))),
+              onSelected: (_) {if(n!=game.size)unawaited(_open(n));}),
         ]),
         Center(child: ConstrainedBox(constraints: const BoxConstraints(maxWidth: 440),
           child: AspectRatio(aspectRatio: 1, child: GridView.builder(
@@ -72,7 +131,7 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
             itemBuilder: (ctx, i) {
               final wrong = board[i] != 0 && board[i] != game.solution[i];
               final diagonal = game.diagonal && (i ~/ 9 == i % 9 || i ~/ 9 + i % 9 == 8);
-              return InkWell(onTap: won ? null : () => setState(() => selected = i),
+              return InkWell(onTap: won ? null : () {setState(() => selected = i);_save();},
                 child: Container(
                   decoration: BoxDecoration(
                     color: wrong ? colors.errorContainer : i == selected
@@ -96,13 +155,13 @@ class _VariantPracticeViewState extends State<VariantPracticeView> {
         Wrap(spacing: 8, children: [
           for (var n = 1; n <= game.size; n++)
             OutlinedButton(onPressed: won || selected < 0 || game.puzzle[selected] != 0
-              ? null : () => setState(() => board[selected] = n), child: Text('$n')),
+              ? null : () => _entry(n), child: Text('$n')),
           IconButton(tooltip: 'erase'.tr, icon: const Icon(Icons.backspace_outlined),
             onPressed: won || selected < 0 || game.puzzle[selected] != 0
-              ? null : () => setState(() => board[selected] = 0)),
+              ? null : () => _entry(0)),
         ]),
         if (won) Text('surface_solved'.tr, style: Theme.of(context).textTheme.headlineSmall),
-        FilledButton(onPressed: () => setState(() => _reset(game.size)), child: Text('newGame'.tr)),
+        FilledButton(onPressed: _new, child: Text('newGame'.tr)),
       ])),
     );
   }

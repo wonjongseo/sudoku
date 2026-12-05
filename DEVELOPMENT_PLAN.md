@@ -144,3 +144,7 @@
 - [x] `local_store.dart`의 백업 즐겨찾기 검증 정규식 파싱 오류 및 중복 코드 제거 (CI 로그 확인).
 - [x] iOS 본체/확장/Watch Bundle ID와 App Group/iCloud 참조를 `com.wonjongseo.sudoku` 기준으로 정정. Android applicationId 및 기존 광고·상품 ID 유지.
 - [ ] 전체 Dart 포맷/분석/테스트 및 iOS·Android·Watch·Wear 빌드, Apple Developer capability/서명 재확인.
+
+## 잔여 기능 보완 (§29)
+- [x] 미니 변형별 저장/복원, 대전 상대 이동 검증 및 로컬 결과 기록, iCloud foreground 자동 병합 설정.
+- [ ] 실제 빌드 및 신규 기능 회귀 검증, 플랫폼 미구현 항목 SPEC §29 참조.

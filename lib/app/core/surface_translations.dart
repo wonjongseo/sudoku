@@ -202,6 +202,13 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Choose a nearby room and enter its private room key, or paste the entire room code.',
     'surface_race_none':
         'No rooms found. You can still enter a room code manually.',
+    'surface_race_history': 'Race history',
+    'surface_race_draw': 'Draw',
+    'surface_race_win': 'You won',
+    'surface_race_loss': 'Your friend won',
+    'surface_cloud_auto': 'Automatic iCloud merge',
+    'surface_cloud_auto_help':
+        'Merge when returning to the app outside a game, at most every five minutes. Local conflicts are kept.',
   },
   'ko': {
     'surface_import_help': 'SDK1 코드 또는 숫자 81개 (0 = 빈칸)',
@@ -388,6 +395,13 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_discover_help':
         '주변 대전방을 선택한 뒤 비공개 방 키를 입력하거나 전체 방 코드를 붙여 넣으세요.',
     'surface_race_none': '주변 대전방을 찾지 못했습니다. 방 코드를 직접 입력할 수 있습니다.',
+    'surface_race_history': '대전 기록',
+    'surface_race_draw': '무승부',
+    'surface_race_win': '승리',
+    'surface_race_loss': '상대방 승리',
+    'surface_cloud_auto': 'iCloud 자동 병합',
+    'surface_cloud_auto_help':
+        '게임 중이 아닐 때 앱으로 돌아오면 5분 간격으로 병합합니다. 충돌 시 기존 데이터를 유지합니다.',
   },
   'ja': {
     'surface_import_help': 'SDK1コードまたは81桁（0 = 空欄）',
@@ -568,6 +582,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_discover': '近くの部屋を探す',
     'surface_race_discover_help': '近くの部屋を選び秘密の部屋キーを入力するか、部屋コード全体を貼り付けてください。',
     'surface_race_none': '部屋が見つかりません。部屋コードを直接入力できます。',
+    'surface_race_history': '対戦履歴',
+    'surface_race_draw': '引き分け',
+    'surface_race_win': '勝利',
+    'surface_race_loss': '相手の勝利',
+    'surface_cloud_auto': 'iCloud自動統合',
+    'surface_cloud_auto_help': 'ゲーム中でない時にアプリへ戻ると、5分間隔で統合します。競合時は端末内データを優先します。',
   },
   'zh_CN': {
     'surface_import_help': 'SDK1 代码或 81 位数字（0 = 空格）',
@@ -744,6 +764,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_discover': '查找附近房间',
     'surface_race_discover_help': '选择附近房间并输入私密房间密钥，或粘贴完整房间码。',
     'surface_race_none': '未找到房间，仍可手动输入房间码。',
+    'surface_race_history': '对战记录',
+    'surface_race_draw': '平局',
+    'surface_race_win': '你赢了',
+    'surface_race_loss': '对手获胜',
+    'surface_cloud_auto': 'iCloud自动合并',
+    'surface_cloud_auto_help': '非游戏状态返回应用时合并，间隔至少五分钟。冲突时保留本地数据。',
   },
   'zh_TW': {
     'surface_import_help': 'SDK1 代碼或 81 位數字（0 = 空格）',
@@ -920,6 +946,12 @@ const surfaceTranslations = <String, Map<String, String>>{
     'surface_race_discover': '尋找附近房間',
     'surface_race_discover_help': '選擇附近房間並輸入私密房間金鑰，或貼上完整房間碼。',
     'surface_race_none': '未找到房間，仍可手動輸入房間碼。',
+    'surface_race_history': '對戰記錄',
+    'surface_race_draw': '平局',
+    'surface_race_win': '你贏了',
+    'surface_race_loss': '對手獲勝',
+    'surface_cloud_auto': 'iCloud自動合併',
+    'surface_cloud_auto_help': '非遊戲狀態返回應用時合併，間隔至少五分鐘。衝突時保留本機資料。',
   },
   'es': {
     'surface_import_help': 'Código SDK1 u 81 dígitos (0 = vacío)',
@@ -1129,6 +1161,13 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Elige una sala cercana e introduce su clave privada, o pega el código completo.',
     'surface_race_none':
         'No hay salas. Puedes introducir el código manualmente.',
+    'surface_race_history': 'Historial de partidas',
+    'surface_race_draw': 'Empate',
+    'surface_race_win': 'Ganaste',
+    'surface_race_loss': 'Ganó tu amigo',
+    'surface_cloud_auto': 'Fusión automática de iCloud',
+    'surface_cloud_auto_help':
+        'Combina al volver a la app fuera de una partida, como máximo cada cinco minutos. Conserva los datos locales.',
   },
   'fr': {
     'surface_import_help': 'Code SDK1 ou 81 chiffres (0 = vide)',
@@ -1341,6 +1380,13 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Choisissez une salle proche et entrez sa clé privée, ou collez le code complet.',
     'surface_race_none':
         'Aucune salle trouvée. Vous pouvez saisir le code manuellement.',
+    'surface_race_history': 'Historique des courses',
+    'surface_race_draw': 'Égalité',
+    'surface_race_win': 'Victoire',
+    'surface_race_loss': 'Votre ami a gagné',
+    'surface_cloud_auto': 'Fusion iCloud automatique',
+    'surface_cloud_auto_help':
+        'Fusionne au retour dans l’app hors partie, au maximum toutes les cinq minutes. Les données locales priment.',
   },
   'de': {
     'surface_import_help': 'SDK1-Code oder 81 Ziffern (0 = leer)',
@@ -1550,6 +1596,13 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Wähle einen Raum und gib seinen privaten Schlüssel ein oder füge den ganzen Raumcode ein.',
     'surface_race_none':
         'Keine Räume gefunden. Du kannst den Raumcode manuell eingeben.',
+    'surface_race_history': 'Duellverlauf',
+    'surface_race_draw': 'Unentschieden',
+    'surface_race_win': 'Gewonnen',
+    'surface_race_loss': 'Mitspieler gewinnt',
+    'surface_cloud_auto': 'Automatische iCloud-Zusammenführung',
+    'surface_cloud_auto_help':
+        'Beim Zurückkehren zur App außerhalb eines Spiels zusammenführen, höchstens alle fünf Minuten. Lokale Daten haben Vorrang.',
   },
   'pt_BR': {
     'surface_import_help': 'Código SDK1 ou 81 dígitos (0 = vazio)',
@@ -1759,6 +1812,13 @@ const surfaceTranslations = <String, Map<String, String>>{
         'Escolha uma sala próxima e insira a chave privada ou cole o código completo.',
     'surface_race_none':
         'Nenhuma sala encontrada. Você pode inserir o código manualmente.',
+    'surface_race_history': 'Histórico de disputas',
+    'surface_race_draw': 'Empate',
+    'surface_race_win': 'Você venceu',
+    'surface_race_loss': 'Seu amigo venceu',
+    'surface_cloud_auto': 'Mesclagem automática do iCloud',
+    'surface_cloud_auto_help':
+        'Mescla ao voltar ao app fora de uma partida, no máximo a cada cinco minutos. Mantém os dados locais.',
   },
 };
 // dart format on

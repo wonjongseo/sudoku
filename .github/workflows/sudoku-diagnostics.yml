@@ -1,0 +1,32 @@
+name: Sudoku compile diagnostics
+on:
+  push:
+    branches:
+      - feat/sudoku-outstanding-completion
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnostics:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+      - run: flutter pub get
+      - name: Format working copy for diagnostics
+        run: dart format lib test tool
+      - name: Analyze
+        if: ${{ !cancelled() }}
+        run: flutter analyze
+      - name: Test
+        if: ${{ !cancelled() }}
+        run: flutter test
+      - name: Android debug build
+        if: ${{ !cancelled() }}
+        run: flutter build apk --debug
