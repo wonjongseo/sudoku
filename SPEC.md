@@ -817,4 +817,4 @@ flutter build ios --release --dart-define=ADMOB_TEST_MODE=true
 - 기준 main `f8ffac30`. 순수 Dart Difficulty에서 사용되지 않는 한국어 label getter(하/중/상/최상)를 제거하고 기존 translationKey를 사용한다. 저장되는 enum name 및 점수/단서 수는 변경하지 않는다.
 - 언어 선택 목록은 9개 언어의 자칭 명칭을 카탈로그 `surface_locale_name`에서 읽는다. 한국어, 日本語 등은 사용자가 언어를 찾을 수 있도록 현재 앱 언어와 관계없이 그대로 표시한다. Flutter surface 180키, 전체 카탈로그 214키.
 - `tool/check_no_korean_hardcoding.py`는 git 추적 런타임 소스 및 기본 리소스의 모든 줄을 검사한다. 한글 음절·자모와 일반 Unicode/XML 숫자 이스케이프를 검사하며 번역 테이블, locale별 문자열 리소스, 독립 주석과 테스트 fixture는 제외한다. 독립 CI를 추가하고 기존 네이티브 번역 검사에 연결한다.
-- 정적 직접 확인은 접근 가능한 Flutter와 iOS/Android/Wear/Watch 및 web 소스 63개 파일 기준. 저장소 전체 트리 열거 API는 제공되지 않아 전체 추적 파일 검사는 CI에서 수행한다. 실제 Flutter 빌드, UI 언어 전환 및 독립 CI 결과 확인은 남아 있다. 기존 Bundle ID, 광고·결제 ID, 데이터 형식 및 기능 정책은 변경하지 않는다.
+- 정적 직접 확인은 접근 가능한 Flutter와 iOS/Android/Wear/Watch 및 web 소스 63개 파일 기준. 저장소 전체 추적 파일 검사는 GitHub Actions 47480160847 (d01be912)에서 성공: 런타임 파일 94개, 13,993줄, 번역 리소스 외 한국어 탐지 0건, 검사기 self-test 및 214키 × 9개 언어/생성 파일 58개 일치 확인. 실제 Flutter analyze/test·빌드와 UI 언어 전환 검증은 남아 있다. 기존 Bundle ID, 광고·결제 ID, 데이터 형식 및 기능 정책은 변경하지 않는다.
